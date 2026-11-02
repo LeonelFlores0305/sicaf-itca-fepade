@@ -1,0 +1,84 @@
+// El "día" de la cafetería es el de Santa Tecla, no el UTC en que SQLite guarda CURRENT_TIMESTAMP.
+// Sin esto, una producción a las 7 p. m. (01:00 UTC del día siguiente) caería en el historial
+// de mañana (TC-18). El Salvador no cambia de horario, pero el cálculo sirve para cualquier zona.
+const ZONA_HORARIA = process.env.ZONA_HORARIA || 'America/El_Salvador';
+const MS_DIA = 24 * 60 * 60 * 1000;
+
+const formatoDia = new Intl.DateTimeFormat('en-CA', {
+  timeZone: ZONA_HORARIA,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+const formatoPartes = new Intl.DateTimeFormat('en-US', {
+  timeZone: ZONA_HORARIA,
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+});
+
+// 'YYYY-MM-DD' del día local en que cae el instante.
+const diaLocal = (instante = new Date()) => formatoDia.format(instante);
+
+// Minutos que la zona va detrás (o delante) de UTC en ese instante.
+function desfaseMs(instanteMs) {
+  const partes = Object.fromEntries(
+    formatoPartes.formatToParts(new Date(instanteMs)).map(({ type, value }) => [type, Number(value)])
+  );
+  const comoUtc = Date.UTC(partes.year, partes.month - 1, partes.day, partes.hour, partes.minute, partes.second);
+  return comoUtc - instanteMs;
+}
+
+// Formato de CURRENT_TIMESTAMP en SQLite: 'YYYY-MM-DD HH:MM:SS' en UTC.
+const aTextoSqlite = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+
+/** Intervalo [inicio, fin) en UTC que cubre el día local indicado ('YYYY-MM-DD'). */
+function rangoUtcDelDia(dia) {
+  const [anio, mes, numero] = dia.split('-').map(Number);
+  const medianocheComoUtc = Date.UTC(anio, mes - 1, numero);
+  const inicio = medianocheComoUtc - desfaseMs(medianocheComoUtc);
+  return { inicio: aTextoSqlite(inicio), fin: aTextoSqlite(inicio + MS_DIA) };
+}
+
+// true si el texto es una fecha de calendario real (rechaza 2026-02-30).
+function esDiaValido(texto) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
+  const [anio, mes, dia] = texto.split('-').map(Number);
+  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
+  return fecha.getUTCFullYear() === anio && fecha.getUTCMonth() === mes - 1 && fecha.getUTCDate() === dia;
+}
+
+/** Intervalo [inicio, fin) en UTC desde el comienzo del día "desde" hasta el final del día "hasta":
+ *  inclusivo en ambos extremos (TC-21). */
+function rangoUtcEntre(desde, hasta) {
+  return { inicio: rangoUtcDelDia(desde).inicio, fin: rangoUtcDelDia(hasta).fin };
+}
+
+// Días de calendario entre dos fechas AAAA-MM-DD (0 si son el mismo día).
+const diasEntre = (desde, hasta) => Math.round((Date.parse(hasta) - Date.parse(desde)) / (24 * 60 * 60 * 1000));
+
+const formatoFechaHora = new Intl.DateTimeFormat('es-SV', {
+  timeZone: ZONA_HORARIA,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+// '2026-11-03 01:00:00' (UTC, como lo guarda SQLite) → '02/11/2026, 19:00' en la hora de la cafetería.
+const fechaHoraLocal = (textoUtc) => formatoFechaHora.format(new Date(`${String(textoUtc).replace(' ', 'T')}Z`));
+
+// Primer día del mes local en curso ('AAAA-MM-01'): período por defecto del panel (RF-14).
+const inicioDeMesLocal = (instante = new Date()) => `${diaLocal(instante).slice(0, 8)}01`;
+
+// 'AAAA-MM-DD' → 'DD/MM/AAAA' para títulos de reportes.
+const diaLegible = (dia) => dia.split('-').reverse().join('/');
+
+module.exports = { ZONA_HORARIA, diaLocal, inicioDeMesLocal, rangoUtcDelDia, rangoUtcEntre, diasEntre, esDiaValido, fechaHoraLocal, diaLegible };
