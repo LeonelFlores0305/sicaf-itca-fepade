@@ -16,7 +16,14 @@ function reiniciarDatos(db) {
   const { ejecutarMigraciones } = require('../../src/db/migrate');
   const { ejecutarSeed } = require('../../src/db/seed');
   ejecutarMigraciones(db);
-  db.exec('DELETE FROM productos; DELETE FROM usuarios;');
+  // Hijas antes que padres: las llaves foráneas impiden borrar en otro orden.
+  db.exec(`
+    DELETE FROM requisicion_detalle; DELETE FROM requisiciones; DELETE FROM proveedores;
+    DELETE FROM mermas;
+    DELETE FROM produccion_detalle; DELETE FROM producciones;
+    DELETE FROM receta_ingredientes; DELETE FROM recetas;
+    DELETE FROM movimientos_inventario; DELETE FROM productos; DELETE FROM usuarios;
+  `);
   ejecutarSeed(db);
 }
 

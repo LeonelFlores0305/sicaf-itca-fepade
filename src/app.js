@@ -6,7 +6,14 @@ const { obtenerConfigJwt } = require('./config/auth');
 const authenticate = require('./middlewares/authenticate');
 const errorHandler = require('./middlewares/errorHandler');
 const crearAuthRoutes = require('./routes/authRoutes');
+const compraRoutes = require('./routes/compraRoutes');
+const dashboardRoutes = require('./routes/dashboardRoutes');
+const inventarioRoutes = require('./routes/inventarioRoutes');
 const productoRoutes = require('./routes/productoRoutes');
+const mermaRoutes = require('./routes/mermaRoutes');
+const produccionRoutes = require('./routes/produccionRoutes');
+const recetaRoutes = require('./routes/recetaRoutes');
+const reporteRoutes = require('./routes/reporteRoutes');
 const usuarioRoutes = require('./routes/usuarioRoutes');
 const { NotFoundError } = require('./utils/errores');
 
@@ -20,6 +27,9 @@ function createApp() {
     helmet({
       contentSecurityPolicy: {
         directives: {
+          // Estilos y fuentes salen solo del propio servidor; ninguna petición a terceros.
+          styleSrc: ["'self'"],
+          fontSrc: ["'self'"],
           // En desarrollo se sirve por HTTP: forzar HTTPS rompería los recursos locales.
           upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
         },
@@ -41,7 +51,14 @@ function createApp() {
   // Todo lo que se monte de aquí en adelante queda protegido por defecto.
   app.use('/api', authenticate);
 
+  app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/productos', productoRoutes);
+  app.use('/api/inventario', inventarioRoutes);
+  app.use('/api/recetas', recetaRoutes);
+  app.use('/api/produccion', produccionRoutes);
+  app.use('/api/mermas', mermaRoutes);
+  app.use('/api/reportes', reporteRoutes);
+  app.use('/api/compras', compraRoutes);
   app.use('/api/usuarios', usuarioRoutes);
 
   app.use('/api', () => {

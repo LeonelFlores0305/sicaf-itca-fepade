@@ -10,12 +10,12 @@ function obtener(req, res) {
 }
 
 function crear(req, res) {
-  const producto = productoService.crear(req.body);
+  const producto = productoService.crear(req.body, req.user.id);
   res.status(201).location(`/api/productos/${producto.id}`).json({ producto });
 }
 
 function actualizar(req, res) {
-  res.json({ producto: productoService.actualizar(req.params.id, req.body) });
+  res.json({ producto: productoService.actualizar(req.params.id, req.body, req.user.id) });
 }
 
 function eliminar(req, res) {

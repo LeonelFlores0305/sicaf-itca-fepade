@@ -24,10 +24,10 @@ function reiniciarBaseDatos() {
   const db = abrirConexion(rutaBd);
   try {
     const migraciones = ejecutarMigraciones(db);
-    const { usuarios, productos } = ejecutarSeed(db);
+    const { usuarios, productos, recetas, proveedores } = ejecutarSeed(db);
     console.log(`BD reiniciada: ${rutaBd}`);
     console.log(`Migraciones aplicadas: ${migraciones.join(', ')}`);
-    console.log(`Seed aplicado: ${usuarios} usuarios y ${productos} productos`);
+    console.log(`Seed aplicado: ${usuarios} usuarios, ${productos} productos, ${recetas} recetas y ${proveedores} proveedores`);
   } finally {
     db.close();
   }

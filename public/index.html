@@ -3,82 +3,163 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Iniciar sesión · SICAF</title>
+  <title>SICAF</title>
   <meta name="description" content="Acceso del personal al control operativo de la cafetería ITCA FEPADE, Santa Tecla.">
+  <meta name="theme-color" content="#f0f1ed">
   <link rel="icon" href="data:,">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- Sin defer: fija el tema antes del primer pintado para que no haya destello. -->
+  <script src="tema.js"></script>
   <link rel="stylesheet" href="estilos.css">
   <script src="app.js" defer></script>
 </head>
 <body>
-  <main class="pantalla" id="vista-login">
-    <section class="contexto" aria-label="Acerca de SICAF">
-      <div class="marca">
-        <svg class="marca-simbolo" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M6 12h17v8a7 7 0 0 1-7 7h-3a7 7 0 0 1-7-7z"/>
-          <path d="M23 14h2a3 3 0 0 1 0 8h-2.4" fill="none" stroke="currentColor" stroke-width="2"/>
-          <path d="M11 3v5M16 3v5" fill="none" stroke="currentColor" stroke-width="2"/>
-        </svg>
-        <span>SICAF</span>
-      </div>
-      <p class="contexto-sede">Cafetería ITCA FEPADE, Santa Tecla</p>
-      <dl class="roles">
-        <div><dt>Administración</dt><dd>Usuarios, compras y reportes</dd></div>
-        <div><dt>Bodega</dt><dd>Insumos, entradas, salidas y kardex</dd></div>
-        <div><dt>Cocina</dt><dd>Recetas, producción y mermas</dd></div>
-        <div><dt>Caja</dt><dd>Consulta de insumos</dd></div>
-      </dl>
-    </section>
+  <!-- Iconos del menú: el id del símbolo es i-<id del módulo>. -->
+  <svg class="iconos" aria-hidden="true">
+    <!-- Borde irregular de los aros de taza; vive aquí porque lo comparten login, lateral y hoja. -->
+    <filter id="borde-organico" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="3" seed="7"/>
+      <feDisplacementMap in="SourceGraphic" scale="16"/>
+    </filter>
+    <filter id="borde-organico-fino" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="3" seed="7"/>
+      <feDisplacementMap in="SourceGraphic" scale="7"/>
+    </filter>
+    <symbol id="i-sol" viewBox="0 0 24 24"><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></symbol>
+    <symbol id="i-luna" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-dashboard" viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></symbol>
+    <symbol id="i-productos" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+    <symbol id="i-inventario" viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-recetas" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/></symbol>
+    <symbol id="i-produccion" viewBox="0 0 24 24"><path d="M4 11h16v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM2 11h20M9 7V4M15 7V4"/></symbol>
+    <symbol id="i-mermas" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-reportes" viewBox="0 0 24 24"><path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/></symbol>
+    <symbol id="i-compras" viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h10.5l2-8H6M9 20h.01M17 20h.01"/></symbol>
+    <symbol id="i-usuarios" viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20v-1a6 6 0 0 1 12 0v1M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14a6 6 0 0 1 3 5v1"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  </svg>
 
-    <section class="panel">
-      <h1>Iniciar sesión</h1>
-      <p class="panel-nota">Usa la cuenta que te asignó la administración.</p>
+  <noscript><p class="sin-script">SICAF necesita JavaScript activado para funcionar.</p></noscript>
 
-      <form id="form-login" novalidate>
-        <div class="campo">
-          <label for="username">Usuario</label>
-          <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required>
-        </div>
-        <div class="campo">
-          <label for="password">Contraseña</label>
-          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
-        </div>
-        <p class="error" id="error-login" role="alert" hidden></p>
-        <button class="boton" id="boton-login" type="submit">Entrar</button>
-      </form>
+  <!-- Pantalla pública: solo marca y credenciales. Ningún dato del sistema antes de autenticarse. -->
+  <main class="acceso" id="vista-login" hidden>
+    <!-- Toque visual: las marcas que deja una taza sobre la mesa. Solo decoración. -->
+    <svg class="aros acceso-aros" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g filter="url(#borde-organico)" fill="none">
+        <g class="aro-inferior">
+          <circle cx="255" cy="690" r="205" stroke-width="15"/>
+          <circle cx="255" cy="690" r="182" stroke-width="2"/>
+        </g>
+        <g class="aro-superior">
+          <circle cx="1235" cy="170" r="165" stroke-width="11"/>
+          <circle cx="1235" cy="170" r="148" stroke-width="2"/>
+        </g>
+      </g>
+    </svg>
+
+    <section class="acceso-hoja">
+        <img class="acceso-logo logo-claro" src="img/logo-itca-fepade.png" width="541" height="187" alt="ITCA FEPADE">
+        <img class="acceso-logo logo-oscuro" src="img/logo-itca-fepade-oscuro.png" width="541" height="187" alt="ITCA FEPADE">
+
+        <h1>Iniciar sesión</h1>
+
+        <p class="aviso" id="aviso-login" role="status" hidden></p>
+
+        <form id="form-login" novalidate>
+          <div class="campo">
+            <label for="username">Usuario</label>
+            <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" aria-describedby="error-login" required>
+          </div>
+          <div class="campo">
+            <label for="password">Contraseña</label>
+            <div class="campo-clave">
+              <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" aria-describedby="error-login aviso-mayusculas" required>
+              <button class="ver-clave" id="ver-clave" type="button" aria-pressed="false" aria-label="Mostrar contraseña">Mostrar</button>
+            </div>
+            <p class="nota-campo" id="aviso-mayusculas" hidden>Bloq Mayús está activado.</p>
+          </div>
+          <p class="error" id="error-login" role="alert" hidden></p>
+          <button class="boton boton-entrar" id="boton-login" type="submit">Entrar</button>
+        </form>
     </section>
   </main>
 
   <div class="app" id="vista-app" hidden>
-    <header class="barra">
-      <div class="marca marca-barra">
-        <svg class="marca-simbolo" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M6 12h17v8a7 7 0 0 1-7 7h-3a7 7 0 0 1-7-7z"/>
-          <path d="M23 14h2a3 3 0 0 1 0 8h-2.4" fill="none" stroke="currentColor" stroke-width="2"/>
-          <path d="M11 3v5M16 3v5" fill="none" stroke="currentColor" stroke-width="2"/>
-        </svg>
-        <span>SICAF</span>
+    <header class="barra-movil">
+      <div class="marca">
+        <img class="marca-logo logo-claro" src="img/logo-itca-fepade.png" width="541" height="187" alt="ITCA FEPADE">
+        <img class="marca-logo logo-oscuro" src="img/logo-itca-fepade-oscuro.png" width="541" height="187" alt="ITCA FEPADE">
+        <span class="marca-nombre">SICAF</span>
       </div>
-      <div class="barra-sesion">
-        <span id="sesion-datos"></span>
-        <button class="accion" id="boton-salir" type="button">Cerrar sesión</button>
+      <div class="barra-controles">
+        <button class="boton-tema" type="button">
+          <svg class="icono icono-luna" aria-hidden="true"><use href="#i-luna"/></svg>
+          <svg class="icono icono-sol" aria-hidden="true"><use href="#i-sol"/></svg>
+        </button>
+        <button class="boton-menu" id="abrir-menu" type="button" aria-expanded="false" aria-controls="lateral">
+          <svg class="icono" aria-hidden="true"><use href="#i-menu"/></svg>
+          Menú
+        </button>
       </div>
     </header>
 
-    <main class="lienzo">
+    <aside class="lateral" id="lateral">
+      <svg class="aros lateral-aros" viewBox="0 0 228 240" aria-hidden="true">
+        <g filter="url(#borde-organico-fino)" fill="none">
+          <circle cx="10" cy="240" r="150" stroke-width="11"/>
+          <circle cx="10" cy="240" r="134" stroke-width="1.5"/>
+        </g>
+      </svg>
+
+      <div class="lateral-cabecera">
+        <div class="lateral-marca">
+          <img class="marca-logo logo-claro" src="img/logo-itca-fepade.png" width="541" height="187" alt="ITCA FEPADE">
+          <img class="marca-logo logo-oscuro" src="img/logo-itca-fepade-oscuro.png" width="541" height="187" alt="ITCA FEPADE">
+          <div class="lateral-controles">
+            <button class="boton-tema" type="button">
+              <svg class="icono icono-luna" aria-hidden="true"><use href="#i-luna"/></svg>
+              <svg class="icono icono-sol" aria-hidden="true"><use href="#i-sol"/></svg>
+            </button>
+            <button class="boton-menu" id="cerrar-menu" type="button" aria-label="Cerrar menú">
+              <svg class="icono" aria-hidden="true"><use href="#i-cerrar"/></svg>
+            </button>
+          </div>
+        </div>
+        <p class="marca-nombre">SICAF</p>
+        <p class="marca-sede">Cafetería ITCA, Santa Tecla</p>
+      </div>
+
+      <nav class="menu" id="menu" aria-label="Módulos"></nav>
+
+      <div class="cuenta">
+        <span class="inicial" id="cuenta-inicial" aria-hidden="true"></span>
+        <div class="cuenta-datos">
+          <p class="cuenta-nombre" id="cuenta-nombre"></p>
+          <p class="cuenta-rol" id="cuenta-rol"></p>
+        </div>
+        <button class="accion" id="boton-salir" type="button">Salir</button>
+      </div>
+    </aside>
+
+    <main class="hoja" id="hoja">
+      <svg class="aros hoja-aros" viewBox="0 0 240 110" aria-hidden="true">
+        <g filter="url(#borde-organico-fino)" fill="none">
+          <circle cx="120" cy="0" r="94" stroke-width="9"/>
+          <circle cx="120" cy="0" r="81" stroke-width="1.5"/>
+        </g>
+      </svg>
+
       <div class="titulo-fila">
         <div>
-          <h1>Insumos</h1>
-          <p class="titulo-nota" id="resumen-insumos" aria-live="polite"></p>
+          <h1 id="titulo-vista" tabindex="-1"></h1>
+          <p class="titulo-nota" id="nota-vista" aria-live="polite"></p>
         </div>
         <button class="boton boton-auto" id="boton-nuevo" type="button" hidden>Nuevo insumo</button>
       </div>
 
       <p class="error" id="error-app" role="alert" hidden></p>
 
-      <section class="tabla-marco" aria-label="Listado de insumos">
+      <section id="vista-insumos" aria-label="Listado de insumos" hidden>
         <table class="tabla" id="tabla-insumos" hidden>
           <thead>
             <tr>
@@ -92,8 +173,550 @@
           </thead>
           <tbody id="filas-insumos"></tbody>
         </table>
-        <p class="estado" id="estado-insumos" role="status">Cargando insumos…</p>
+        <p class="estado" id="estado-insumos" role="status"></p>
         <button class="accion estado-accion" id="boton-reintentar" type="button" hidden>Reintentar</button>
+      </section>
+
+      <section class="dos-columnas" id="vista-usuarios" aria-label="Cuentas del personal" hidden>
+        <div>
+          <table class="tabla" id="tabla-usuarios" hidden>
+            <thead>
+              <tr>
+                <th scope="col">Usuario</th>
+                <th scope="col">Rol</th>
+                <th scope="col">Estado</th>
+                <th scope="col" class="num">Alta</th>
+              </tr>
+            </thead>
+            <tbody id="filas-usuarios"></tbody>
+          </table>
+          <p class="estado" id="estado-usuarios" role="status"></p>
+          <button class="accion estado-accion" id="reintentar-usuarios" type="button" hidden>Reintentar</button>
+        </div>
+        <div class="tarjeta" id="tarjeta-roles" hidden>
+          <h2>Cuentas activas por rol</h2>
+          <dl class="datos" id="cuentas-por-rol"></dl>
+        </div>
+      </section>
+
+      <!-- RF-04, RF-05: existencias con alerta, registro de movimientos e historial por insumo.
+           Sin la palabra del módulo: la página previa al login no debe revelar nada (loginPublico.test). -->
+      <section id="vista-movimientos" aria-labelledby="titulo-vista" hidden>
+        <div class="aviso-stock" id="aviso-stock" hidden>
+          <h2 id="aviso-stock-titulo"></h2>
+          <ul class="aviso-stock-lista" id="aviso-stock-lista"></ul>
+        </div>
+
+        <div class="dos-columnas" id="mov-columnas">
+          <div>
+            <h2 class="subtitulo">Existencias</h2>
+            <table class="tabla" id="tabla-existencias" hidden>
+              <thead>
+                <tr>
+                  <th scope="col">Insumo</th>
+                  <th scope="col" class="num">Stock actual</th>
+                  <th scope="col" class="num">Mínimo</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" class="col-acciones"><span class="solo-lector">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody id="filas-existencias"></tbody>
+            </table>
+            <p class="estado" id="estado-existencias" role="status"></p>
+            <button class="accion estado-accion" id="reintentar-existencias" type="button" hidden>Reintentar</button>
+          </div>
+
+          <form class="tarjeta" id="form-movimiento" novalidate hidden>
+            <h2>Registrar movimiento</h2>
+            <fieldset class="selector-tipo">
+              <legend class="solo-lector">Tipo de movimiento</legend>
+              <label><input type="radio" name="tipo" value="entradas" checked> Entrada</label>
+              <label><input type="radio" name="tipo" value="salidas"> Salida</label>
+            </fieldset>
+
+            <div class="campo">
+              <label for="mov-producto">Insumo</label>
+              <select id="mov-producto" name="producto_id" aria-describedby="error-mov-producto_id" required></select>
+              <p class="error-campo" id="error-mov-producto_id" hidden></p>
+            </div>
+
+            <div class="campo">
+              <label for="mov-cantidad">Cantidad <span class="unidad-campo" id="mov-unidad"></span></label>
+              <input id="mov-cantidad" name="cantidad" type="number" min="0" max="1000000" step="any" inputmode="decimal" aria-describedby="error-mov-cantidad mov-disponible" required>
+              <p class="error-campo" id="error-mov-cantidad" hidden></p>
+              <p class="nota-stock" id="mov-disponible"></p>
+            </div>
+
+            <div class="campo">
+              <label for="mov-observacion">Observación (opcional)</label>
+              <input id="mov-observacion" name="observacion" type="text" maxlength="200" autocomplete="off" aria-describedby="error-mov-observacion">
+              <p class="error-campo" id="error-mov-observacion" hidden></p>
+            </div>
+
+            <p class="error" id="error-movimiento" role="alert" hidden></p>
+            <p class="confirmacion" id="confirmacion-movimiento" role="status" hidden></p>
+            <button class="boton" id="boton-movimiento" type="submit">Registrar entrada</button>
+          </form>
+        </div>
+
+        <section class="historial-detalle" id="historial-detalle" aria-labelledby="titulo-historial" hidden>
+          <div class="historial-cabecera">
+            <h2 id="titulo-historial"></h2>
+            <dl class="totales" id="historial-totales"></dl>
+          </div>
+          <table class="tabla" id="tabla-historial">
+            <thead>
+              <tr>
+                <th scope="col">Fecha</th>
+                <th scope="col">Movimiento</th>
+                <th scope="col" class="num">Entrada</th>
+                <th scope="col" class="num">Salida</th>
+                <th scope="col" class="num">Saldo</th>
+                <th scope="col">Usuario</th>
+                <th scope="col">Detalle</th>
+              </tr>
+            </thead>
+            <tbody id="filas-historial"></tbody>
+          </table>
+          <p class="estado" id="estado-historial" role="status" hidden></p>
+        </section>
+      </section>
+
+      <!-- Recetas (RF-06): ingredientes y cantidad por porción. -->
+      <section class="dos-columnas" id="vista-recetas" aria-labelledby="titulo-vista" hidden>
+        <div>
+          <table class="tabla" id="tabla-recetas" hidden>
+            <thead>
+              <tr>
+                <th scope="col">Receta</th>
+                <th scope="col" class="num">Ingredientes</th>
+                <th scope="col" class="col-acciones"><span class="solo-lector">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody id="filas-recetas"></tbody>
+          </table>
+          <p class="estado" id="estado-recetas" role="status"></p>
+          <button class="accion estado-accion" id="reintentar-recetas" type="button" hidden>Reintentar</button>
+        </div>
+        <div class="tarjeta" id="tarjeta-receta" aria-live="polite" hidden>
+          <h2 id="receta-nombre"></h2>
+          <p class="tarjeta-texto">Cantidad de cada insumo para una porción.</p>
+          <dl class="datos" id="receta-ingredientes"></dl>
+        </div>
+      </section>
+
+      <!-- Producción (RF-07, RF-08): descuento automático, todo o nada, y consumo real contra teórico. -->
+      <section id="vista-produccion" aria-labelledby="titulo-vista" hidden>
+        <form class="tarjeta produccion-form" id="form-produccion" novalidate hidden>
+          <h2>Registrar producción</h2>
+          <div class="produccion-campos">
+            <div class="campo">
+              <label for="prod-receta">Receta</label>
+              <select id="prod-receta" name="receta_id" aria-describedby="error-prod-receta_id" required></select>
+              <p class="error-campo" id="error-prod-receta_id" hidden></p>
+            </div>
+            <div class="campo">
+              <label for="prod-porciones">Porciones</label>
+              <input id="prod-porciones" name="porciones" type="number" min="1" max="10000" step="1" inputmode="numeric" aria-describedby="error-prod-porciones prod-alcance" required>
+              <p class="error-campo" id="error-prod-porciones" hidden></p>
+            </div>
+          </div>
+          <p class="alcance" id="prod-alcance" aria-live="polite"></p>
+
+          <table class="tabla tabla-consumo" id="tabla-consumo" hidden>
+            <caption class="solo-lector">Consumo de cada ingrediente. El consumo real es opcional: si se deja vacío se descuenta el teórico.</caption>
+            <thead>
+              <tr>
+                <th scope="col">Ingrediente</th>
+                <th scope="col" class="num">Teórico</th>
+                <th scope="col" class="col-real">Real (opcional)</th>
+                <th scope="col" class="num">Disponible</th>
+                <th scope="col" class="num">Quedará</th>
+              </tr>
+            </thead>
+            <tbody id="filas-consumo"></tbody>
+          </table>
+
+          <p class="error" id="error-produccion" role="alert" hidden></p>
+          <div class="produccion-acciones">
+            <p class="confirmacion" id="confirmacion-produccion" role="status" hidden></p>
+            <button class="boton boton-auto" id="boton-producir" type="submit">Registrar producción</button>
+          </div>
+        </form>
+
+        <div class="dos-columnas historial-produccion">
+          <div>
+            <div class="historial-cabecera">
+              <h2 id="titulo-producciones">Producciones del día</h2>
+              <div class="filtro-fecha">
+                <label for="prod-fecha">Día</label>
+                <input id="prod-fecha" type="date" aria-describedby="error-prod-fecha">
+              </div>
+            </div>
+            <p class="error-campo" id="error-prod-fecha" hidden></p>
+            <table class="tabla" id="tabla-producciones" hidden>
+              <thead>
+                <tr>
+                  <th scope="col">Hora</th>
+                  <th scope="col">Receta</th>
+                  <th scope="col" class="num">Porciones</th>
+                  <th scope="col">Registró</th>
+                  <th scope="col">Consumo</th>
+                  <th scope="col" class="col-acciones"><span class="solo-lector">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody id="filas-producciones"></tbody>
+            </table>
+            <p class="estado" id="estado-producciones" role="status"></p>
+            <button class="accion estado-accion" id="reintentar-producciones" type="button" hidden>Reintentar</button>
+          </div>
+
+          <div class="tarjeta" id="tarjeta-produccion" aria-live="polite" hidden>
+            <h2 id="produccion-titulo"></h2>
+            <p class="tarjeta-texto" id="produccion-subtitulo"></p>
+            <table class="tabla tabla-compacta">
+              <thead>
+                <tr>
+                  <th scope="col">Ingrediente</th>
+                  <th scope="col" class="num">Teórico</th>
+                  <th scope="col" class="num">Real</th>
+                  <th scope="col" class="num">Diferencia</th>
+                </tr>
+              </thead>
+              <tbody id="filas-detalle-produccion"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mermas (RF-09, RF-10): registro con descuento de inventario e historial desde–hasta. -->
+      <section class="dos-columnas" id="vista-mermas" aria-labelledby="titulo-vista" hidden>
+        <div>
+          <form class="filtro-rango" id="filtro-mermas" novalidate>
+            <div class="campo">
+              <label for="mermas-desde">Desde</label>
+              <input id="mermas-desde" name="desde" type="date" aria-describedby="error-mermas-filtro" required>
+            </div>
+            <div class="campo">
+              <label for="mermas-hasta">Hasta</label>
+              <input id="mermas-hasta" name="hasta" type="date" aria-describedby="error-mermas-filtro" required>
+            </div>
+            <button class="boton boton-auto boton-secundario" type="submit">Consultar</button>
+          </form>
+          <p class="error-campo" id="error-mermas-filtro" hidden></p>
+
+          <table class="tabla" id="tabla-mermas" hidden>
+            <thead>
+              <tr>
+                <th scope="col">Fecha</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Insumo</th>
+                <th scope="col" class="num">Cantidad</th>
+                <th scope="col">Motivo</th>
+                <th scope="col">Registró</th>
+              </tr>
+            </thead>
+            <tbody id="filas-mermas"></tbody>
+          </table>
+          <p class="estado" id="estado-mermas" role="status"></p>
+          <button class="accion estado-accion" id="reintentar-mermas" type="button" hidden>Reintentar</button>
+
+          <section class="totales-mermas" id="totales-mermas" aria-labelledby="titulo-totales-mermas" hidden>
+            <h2 id="titulo-totales-mermas">Total del período por insumo</h2>
+            <table class="tabla tabla-compacta">
+              <thead>
+                <tr>
+                  <th scope="col">Insumo</th>
+                  <th scope="col" class="num">Técnica</th>
+                  <th scope="col" class="num">Factor humano</th>
+                  <th scope="col" class="num">Total</th>
+                </tr>
+              </thead>
+              <tbody id="filas-totales-mermas"></tbody>
+            </table>
+          </section>
+        </div>
+
+        <form class="tarjeta" id="form-merma" novalidate hidden>
+          <h2>Registrar merma</h2>
+          <fieldset class="selector-tipo">
+            <legend class="solo-lector">Tipo de merma</legend>
+            <label><input type="radio" name="tipo" value="TECNICA" checked> Técnica</label>
+            <label><input type="radio" name="tipo" value="FACTOR_HUMANO"> Factor humano</label>
+          </fieldset>
+          <p class="nota-tipo" id="nota-tipo-merma">Cáscaras, recortes, semillas: lo que la preparación descarta.</p>
+
+          <div class="campo">
+            <label for="merma-producto">Insumo</label>
+            <select id="merma-producto" name="producto_id" aria-describedby="error-merma-producto_id" required></select>
+            <p class="error-campo" id="error-merma-producto_id" hidden></p>
+          </div>
+
+          <div class="campo">
+            <label for="merma-cantidad">Cantidad <span class="unidad-campo" id="merma-unidad"></span></label>
+            <input id="merma-cantidad" name="cantidad" type="number" min="0" max="1000000" step="any" inputmode="decimal" aria-describedby="error-merma-cantidad merma-disponible" required>
+            <p class="error-campo" id="error-merma-cantidad" hidden></p>
+            <p class="nota-stock" id="merma-disponible"></p>
+          </div>
+
+          <div class="campo">
+            <label for="merma-motivo">Motivo</label>
+            <input id="merma-motivo" name="motivo" type="text" maxlength="200" autocomplete="off" aria-describedby="error-merma-motivo" required>
+            <p class="error-campo" id="error-merma-motivo" hidden></p>
+          </div>
+
+          <p class="error" id="error-merma" role="alert" hidden></p>
+          <p class="confirmacion" id="confirmacion-merma" role="status" hidden></p>
+          <button class="boton" id="boton-merma" type="submit">Registrar merma</button>
+        </form>
+      </section>
+
+      <!-- Panel (RF-14). Cada bloque abre con su propia cifra; el servidor solo envía los del rol. -->
+      <section class="panel" id="vista-dashboard" aria-labelledby="titulo-vista" hidden>
+        <section class="tarjeta bloque-panel bloque-critico" id="panel-critico" aria-labelledby="titulo-critico" hidden>
+          <header class="bloque-cabecera">
+            <h2 id="titulo-critico">Stock crítico</h2>
+            <a class="enlace" id="panel-ir-compras" href="#/compras" hidden>Ir a Compras</a>
+          </header>
+          <p class="cifra-panel"><span id="panel-critico-total">0</span> <span class="cifra-unidad" id="panel-critico-texto">insumos en su mínimo o por debajo</span></p>
+          <table class="tabla tabla-compacta" id="tabla-critico" hidden>
+            <thead>
+              <tr>
+                <th scope="col">Insumo</th>
+                <th scope="col" class="num">Stock</th>
+                <th scope="col" class="num">Mínimo</th>
+                <th scope="col" class="num">Falta</th>
+                <th scope="col" class="col-acciones" id="col-pedir" hidden><span class="solo-lector">Acción</span></th>
+              </tr>
+            </thead>
+            <tbody id="filas-critico"></tbody>
+          </table>
+          <p class="vacio-bloque" id="vacio-critico" hidden>Ningún insumo está en su mínimo. Todo el inventario alcanza.</p>
+        </section>
+
+        <section class="tarjeta bloque-panel" id="panel-produccion" aria-labelledby="titulo-panel-produccion" hidden>
+          <header class="bloque-cabecera">
+            <h2 id="titulo-panel-produccion">Producción de hoy</h2>
+            <a class="enlace" id="panel-ir-produccion" href="#/produccion" hidden>Ver producción</a>
+          </header>
+          <p class="cifra-panel"><span id="panel-porciones">0</span> <span class="cifra-unidad" id="panel-porciones-texto">porciones</span></p>
+          <ul class="lista-panel" id="lista-produccion-panel" hidden></ul>
+          <p class="vacio-bloque" id="vacio-produccion" hidden>Aún no se registra producción hoy.</p>
+        </section>
+
+        <section class="tarjeta bloque-panel bloque-ancho" id="panel-mermas" aria-labelledby="titulo-panel-mermas" hidden>
+          <header class="bloque-cabecera">
+            <h2 id="titulo-panel-mermas">Mermas del período</h2>
+            <form class="filtro-rango filtro-panel" id="filtro-panel" novalidate>
+              <div class="campo">
+                <label for="panel-desde">Desde</label>
+                <input id="panel-desde" name="desde" type="date" aria-describedby="error-panel" required>
+              </div>
+              <div class="campo">
+                <label for="panel-hasta">Hasta</label>
+                <input id="panel-hasta" name="hasta" type="date" aria-describedby="error-panel" required>
+              </div>
+              <button class="boton boton-auto boton-secundario" type="submit">Consultar</button>
+            </form>
+          </header>
+          <p class="error-campo" id="error-panel" hidden></p>
+          <p class="cifra-panel"><span id="panel-mermas-total">0</span> <span class="cifra-unidad" id="panel-mermas-texto">mermas</span></p>
+          <table class="tabla tabla-compacta" id="tabla-mermas-panel" hidden>
+            <thead>
+              <tr>
+                <th scope="col">Insumo</th>
+                <th scope="col" class="num">Técnica</th>
+                <th scope="col" class="num">Factor humano</th>
+                <th scope="col" class="num">Total</th>
+                <th scope="col" class="num">Registros</th>
+              </tr>
+            </thead>
+            <tbody id="filas-mermas-panel"></tbody>
+          </table>
+          <p class="vacio-bloque" id="vacio-mermas-panel" hidden></p>
+        </section>
+
+        <p class="estado" id="estado-panel" role="status" hidden></p>
+        <button class="accion estado-accion" id="reintentar-panel" type="button" hidden>Reintentar</button>
+      </section>
+
+      <!-- Compras (RF-13): solo Administrador. El servidor no envía este módulo a los demás roles. -->
+      <section class="dos-columnas" id="vista-compras" aria-labelledby="titulo-vista" hidden>
+        <div>
+          <section class="orden-emitida tarjeta" id="orden-emitida" aria-labelledby="titulo-orden" tabindex="-1" hidden>
+            <header class="bloque-cabecera">
+              <div>
+                <h2 id="titulo-orden"></h2>
+                <p class="tarjeta-texto" id="subtitulo-orden"></p>
+              </div>
+              <div class="reporte-descargas">
+                <a class="boton boton-auto boton-secundario" id="orden-csv" href="#" download>Descargar CSV</a>
+                <a class="boton boton-auto boton-secundario" id="orden-xlsx" href="#" download>Descargar Excel</a>
+              </div>
+            </header>
+            <table class="tabla tabla-compacta">
+              <thead>
+                <tr>
+                  <th scope="col">Insumo</th>
+                  <th scope="col" class="num">Stock actual</th>
+                  <th scope="col" class="num">Mínimo</th>
+                  <th scope="col" class="num">A comprar</th>
+                </tr>
+              </thead>
+              <tbody id="filas-orden"></tbody>
+            </table>
+          </section>
+
+          <!-- Lo que hoy está bajo el nivel de reposición: la respuesta a "¿qué pido?" antes de emitir. -->
+          <section class="por-comprar" aria-labelledby="titulo-por-comprar">
+            <h2 class="titulo-seccion" id="titulo-por-comprar">Por comprar ahora</h2>
+            <p class="ayuda-campo" id="nota-por-comprar"></p>
+            <table class="tabla tabla-compacta" id="tabla-por-comprar" hidden>
+              <thead>
+                <tr>
+                  <th scope="col">Insumo</th>
+                  <th scope="col">Familia</th>
+                  <th scope="col" class="num">Stock</th>
+                  <th scope="col" class="num">Mínimo</th>
+                  <th scope="col" class="num">Sugerido</th>
+                  <th scope="col" class="col-acciones"><span class="solo-lector">Acción</span></th>
+                </tr>
+              </thead>
+              <tbody id="filas-por-comprar"></tbody>
+            </table>
+            <p class="vacio-bloque" id="vacio-por-comprar" hidden>Ningún insumo está bajo su nivel de reposición.</p>
+          </section>
+
+          <section aria-labelledby="titulo-requisiciones">
+            <h2 class="titulo-seccion" id="titulo-requisiciones">Requisiciones emitidas</h2>
+            <table class="tabla" id="tabla-requisiciones" hidden>
+              <thead>
+                <tr>
+                  <th scope="col">Nº de orden</th>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Pedido</th>
+                  <th scope="col">Proveedor</th>
+                  <th scope="col" class="num">Insumos</th>
+                  <th scope="col" class="col-acciones"><span class="solo-lector">Descargas</span></th>
+                </tr>
+              </thead>
+              <tbody id="filas-requisiciones"></tbody>
+            </table>
+            <p class="estado" id="estado-requisiciones" role="status"></p>
+            <button class="accion estado-accion" id="reintentar-requisiciones" type="button" hidden>Reintentar</button>
+          </section>
+        </div>
+
+        <form class="tarjeta" id="form-requisicion" novalidate>
+          <h2>Nueva requisición</h2>
+          <fieldset class="selector-tipo">
+            <legend class="solo-lector">Tipo de requisición</legend>
+            <label><input type="radio" name="tipo" value="FAMILIA" checked> Por familia</label>
+            <label><input type="radio" name="tipo" value="ESPECIFICA"> Específica</label>
+          </fieldset>
+          <p class="nota-tipo" id="nota-tipo-requisicion"></p>
+
+          <div class="campo" id="campo-req-familia">
+            <label for="req-familia">Familia</label>
+            <select id="req-familia" name="familia" aria-describedby="error-req-familia"></select>
+            <p class="error-campo" id="error-req-familia" hidden></p>
+          </div>
+
+          <div class="campo" id="campo-req-producto" hidden>
+            <label for="req-producto">Insumo</label>
+            <select id="req-producto" name="producto_id" aria-describedby="ayuda-req-producto error-req-producto_id"></select>
+            <p class="ayuda-campo" id="ayuda-req-producto"></p>
+            <p class="error-campo" id="error-req-producto_id" hidden></p>
+          </div>
+
+          <div class="campo" id="campo-req-cantidad" hidden>
+            <label for="req-cantidad">Cantidad a comprar (opcional)</label>
+            <input id="req-cantidad" name="cantidad" type="number" min="0" step="any" inputmode="decimal" aria-describedby="ayuda-req-cantidad error-req-cantidad">
+            <p class="ayuda-campo" id="ayuda-req-cantidad">Si la dejas vacía, se usa la cantidad sugerida.</p>
+            <p class="error-campo" id="error-req-cantidad" hidden></p>
+          </div>
+
+          <div class="campo">
+            <label for="req-proveedor">Proveedor</label>
+            <select id="req-proveedor" name="proveedor_id" aria-describedby="error-req-proveedor_id"></select>
+            <p class="error-campo" id="error-req-proveedor_id" hidden></p>
+          </div>
+          <details class="nuevo-proveedor" id="nuevo-proveedor">
+            <summary>Agregar proveedor</summary>
+            <div class="nuevo-proveedor-campos">
+              <label class="solo-lector" for="prov-nombre">Nombre del proveedor</label>
+              <input id="prov-nombre" type="text" maxlength="100" autocomplete="off" placeholder="Nombre del proveedor" aria-describedby="error-prov-nombre">
+              <button class="boton boton-auto boton-secundario" id="boton-proveedor" type="button">Agregar</button>
+            </div>
+            <p class="error-campo" id="error-prov-nombre" hidden></p>
+          </details>
+
+          <p class="error" id="error-requisicion" role="alert" hidden></p>
+          <button class="boton" id="boton-requisicion" type="submit">Emitir requisición</button>
+        </form>
+      </section>
+
+      <!-- Reportes (RF-11, RF-12). Las opciones las pone app.js: la página previa al login no las nombra. -->
+      <section id="vista-reportes" aria-labelledby="titulo-vista" hidden>
+        <form class="tarjeta filtro-reporte" id="form-reporte" novalidate>
+          <div class="campo">
+            <label for="reporte-tipo">Reporte</label>
+            <select id="reporte-tipo" name="tipo"></select>
+          </div>
+          <div class="campo" id="campo-reporte-insumo" hidden>
+            <label for="reporte-insumo">Insumo</label>
+            <select id="reporte-insumo" name="producto_id"></select>
+          </div>
+          <div class="campo">
+            <label for="reporte-desde">Desde</label>
+            <input id="reporte-desde" name="desde" type="date" aria-describedby="error-reporte" required>
+          </div>
+          <div class="campo">
+            <label for="reporte-hasta">Hasta</label>
+            <input id="reporte-hasta" name="hasta" type="date" aria-describedby="error-reporte" required>
+          </div>
+          <button class="boton boton-auto" id="boton-reporte" type="submit">Ver reporte</button>
+        </form>
+        <p class="error" id="error-reporte" role="alert" hidden></p>
+
+        <article class="reporte" id="reporte" aria-labelledby="reporte-titulo" hidden>
+          <header class="reporte-cabecera">
+            <div>
+              <h2 id="reporte-titulo"></h2>
+              <p class="tarjeta-texto" id="reporte-periodo"></p>
+            </div>
+            <div class="reporte-descargas">
+              <a class="boton boton-auto boton-secundario" id="descargar-pdf" href="#" download>Descargar PDF</a>
+              <a class="boton boton-auto boton-secundario" id="descargar-xlsx" href="#" download>Descargar Excel</a>
+            </div>
+          </header>
+          <dl class="totales" id="reporte-resumen"></dl>
+          <div id="reporte-secciones"></div>
+        </article>
+      </section>
+
+      <section class="dos-columnas" id="vista-proximo" aria-labelledby="titulo-vista" hidden>
+        <div class="tarjeta">
+          <h2>En preparación</h2>
+          <p class="tarjeta-texto">Este módulo todavía no se puede usar. Tu rol ya lo tiene asignado.</p>
+          <dl class="datos">
+            <div><dt>Tu acceso</dt><dd id="proximo-acceso"></dd></div>
+            <div><dt>Entrega</dt><dd id="proximo-sprint"></dd></div>
+            <div><dt>Requisitos</dt><dd id="proximo-requisitos"></dd></div>
+          </dl>
+        </div>
+        <div class="tarjeta">
+          <h2>Ya puedes usar</h2>
+          <ul class="enlaces" id="proximo-enlaces"></ul>
+        </div>
+      </section>
+
+      <section id="vista-sin-acceso" aria-labelledby="titulo-vista" hidden>
+        <div class="tarjeta tarjeta-angosta">
+          <h2>Este módulo no está en tu menú</h2>
+          <p class="tarjeta-texto">Tu rol no incluye esta opción. Si la necesitas, pídela a la administración.</p>
+          <a class="enlace" id="enlace-inicio" href="#/"></a>
+        </div>
       </section>
     </main>
   </div>
@@ -127,18 +750,15 @@
       </div>
 
       <div class="campos-par">
-        <div class="campo" id="grupo-stock-inicial">
+        <div class="campo">
           <label for="campo-stock-inicial">Stock inicial</label>
-          <input id="campo-stock-inicial" name="stock_inicial" type="number" min="0" step="any" inputmode="decimal" aria-describedby="error-stock_inicial">
+          <input id="campo-stock-inicial" name="stock_inicial" type="number" min="0" max="1000000" step="any" inputmode="decimal" aria-describedby="error-stock_inicial nota-stock">
           <p class="error-campo" id="error-stock_inicial" hidden></p>
-        </div>
-        <div class="campo" id="grupo-stock-actual" hidden>
-          <span class="etiqueta">Stock actual</span>
-          <p class="valor-fijo" id="valor-stock-actual"></p>
+          <p class="nota-stock" id="nota-stock" hidden></p>
         </div>
         <div class="campo">
           <label for="campo-stock-minimo">Stock mínimo</label>
-          <input id="campo-stock-minimo" name="stock_minimo" type="number" min="0" step="any" inputmode="decimal" aria-describedby="error-stock_minimo" required>
+          <input id="campo-stock-minimo" name="stock_minimo" type="number" min="0" max="1000000" step="any" inputmode="decimal" aria-describedby="error-stock_minimo" required>
           <p class="error-campo" id="error-stock_minimo" hidden></p>
         </div>
       </div>
@@ -152,14 +772,42 @@
     </form>
   </dialog>
 
-  <dialog class="dialogo dialogo-angosto" id="dialogo-eliminar" aria-labelledby="eliminar-titulo">
-    <h2 id="eliminar-titulo"></h2>
-    <p>Dejará de aparecer en el listado y su nombre no se podrá volver a usar.</p>
-    <p class="error" id="error-eliminar" role="alert" hidden></p>
-    <div class="dialogo-acciones">
-      <button class="boton boton-auto boton-secundario" id="boton-eliminar-cancelar" type="button">Cancelar</button>
-      <button class="boton boton-auto boton-peligro" id="boton-eliminar-confirmar" type="button">Eliminar</button>
-    </div>
+  <dialog class="dialogo dialogo-ancho" id="dialogo-receta" aria-labelledby="receta-dialogo-titulo">
+    <form id="form-receta" novalidate>
+      <h2 id="receta-dialogo-titulo">Nueva receta</h2>
+
+      <div class="campo">
+        <label for="receta-campo-nombre">Nombre</label>
+        <input id="receta-campo-nombre" name="nombre" type="text" maxlength="100" autocomplete="off" aria-describedby="error-receta-nombre" required>
+        <p class="error-campo" id="error-receta-nombre" hidden></p>
+      </div>
+
+      <fieldset class="ingredientes">
+        <legend>Ingredientes por porción</legend>
+        <ul class="ingredientes-lista" id="lista-ingredientes"></ul>
+        <p class="error-campo" id="error-receta-ingredientes" hidden></p>
+        <button class="accion" id="agregar-ingrediente" type="button">Añadir ingrediente</button>
+      </fieldset>
+
+      <p class="error" id="error-receta" role="alert" hidden></p>
+
+      <div class="dialogo-acciones">
+        <button class="boton boton-auto boton-secundario" id="cancelar-receta" type="button">Cancelar</button>
+        <button class="boton boton-auto" id="guardar-receta" type="submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialogo" id="dialogo-confirmar" aria-labelledby="confirmar-titulo">
+    <form method="dialog">
+      <h2 id="confirmar-titulo"></h2>
+      <p id="confirmar-texto"></p>
+      <p class="error" id="error-confirmar" role="alert" hidden></p>
+      <div class="dialogo-acciones">
+        <button class="boton boton-auto boton-secundario" value="cancelar">Cancelar</button>
+        <button class="boton boton-auto boton-peligro" id="boton-confirmar" type="button">Eliminar</button>
+      </div>
+    </form>
   </dialog>
 </body>
 </html>
