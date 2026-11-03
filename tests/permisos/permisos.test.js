@@ -28,7 +28,7 @@ describe('permisos por rol', () => {
 
   // Ampliar esta lista con cada módulo nuevo: TC-04 exige todos los módulos.
   describe('TC-04: Administrador accede a todos los módulos', () => {
-    test.each(['/api/auth/me', '/api/productos', '/api/usuarios'])('GET %s responde 200', async (ruta) => {
+    test.each(['/api/auth/me', '/api/productos', '/api/inventario', '/api/inventario/alertas', '/api/recetas', '/api/produccion', '/api/mermas', '/api/reportes/inventario', '/api/usuarios', '/api/dashboard', '/api/compras/proveedores', '/api/compras/familias', '/api/compras/requisiciones'])('GET %s responde 200', async (ruta) => {
       const agente = await iniciarSesionComo(app, 'admin');
       expect((await agente.get(ruta)).status).toBe(200);
     });
