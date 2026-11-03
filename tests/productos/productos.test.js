@@ -47,6 +47,7 @@ describe('CRUD de insumos (RF-03)', () => {
         nombre: 'Harina',
         unidad: 'Libra',
         familia: 'Abarrotes',
+        stock_inicial: 25,
         stock_actual: 25,
         stock_minimo: 5,
         creado_en: expect.any(String),
@@ -190,14 +191,89 @@ describe('CRUD de insumos (RF-03)', () => {
       expect(respuesta.body.producto.stock_actual).toBe(50);
     });
 
-    test.each(['stock_actual', 'stock_inicial'])('rechaza %s al editar', async (campo) => {
+    test('rechaza stock_actual al editar', async () => {
       const id = idDe('Pollo');
       const respuesta = await agente
         .put(`${RUTA}/${id}`)
-        .send({ nombre: 'Pollo', unidad: 'Libra', stock_minimo: 1, [campo]: 999 });
+        .send({ nombre: 'Pollo', unidad: 'Libra', stock_minimo: 1, stock_actual: 999 });
 
       expect(respuesta.status).toBe(422);
       expect(filaDe(id).stock_actual).toBe(50);
+    });
+  });
+
+  describe('corrección del stock inicial', () => {
+    const POLLO = { nombre: 'Pollo', unidad: 'Libra', stock_minimo: 15 };
+
+    test('el listado expone el stock inicial; el seed parte de inicial = actual', async () => {
+      const { body } = await agente.get(RUTA);
+      body.productos.forEach((p) => expect(p.stock_inicial).toBe(p.stock_actual));
+    });
+
+    test('al crear, el stock inicial queda guardado', async () => {
+      const { body } = await agente.post(RUTA).send(VALIDO).expect(201);
+      expect(filaDe(body.producto.id)).toMatchObject({ stock_inicial: 25, stock_actual: 25 });
+    });
+
+    test('se guarda y el stock actual se mueve lo mismo', async () => {
+      const id = idDe('Pollo');
+      const respuesta = await agente.put(`${RUTA}/${id}`).send({ ...POLLO, stock_inicial: 62.5 });
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.producto).toMatchObject({ stock_inicial: 62.5, stock_actual: 62.5 });
+      expect(filaDe(id)).toMatchObject({ stock_inicial: 62.5, stock_actual: 62.5 });
+    });
+
+    test('conserva lo que el saldo ya se movió desde el inicial', async () => {
+      const id = idDe('Pollo');
+      conexion.db.prepare('UPDATE productos SET stock_actual = 30 WHERE id = ?').run(id);
+
+      const { body } = await agente.put(`${RUTA}/${id}`).send({ ...POLLO, stock_inicial: 45 }).expect(200);
+
+      expect(body.producto).toMatchObject({ stock_inicial: 45, stock_actual: 25 });
+    });
+
+    test('redondea a 4 decimales sin arrastrar error de punto flotante', async () => {
+      const id = idDe('Pollo');
+      conexion.db.prepare('UPDATE productos SET stock_inicial = 0.3, stock_actual = 0.3 WHERE id = ?').run(id);
+
+      const { body } = await agente.put(`${RUTA}/${id}`).send({ ...POLLO, stock_inicial: 0.1 }).expect(200);
+
+      expect(body.producto.stock_actual).toBe(0.1);
+    });
+
+    test('rechaza una corrección que dejaría el stock actual en negativo', async () => {
+      const id = idDe('Pollo');
+      conexion.db.prepare('UPDATE productos SET stock_actual = 10 WHERE id = ?').run(id);
+
+      const respuesta = await agente.put(`${RUTA}/${id}`).send({ ...POLLO, stock_minimo: 1, stock_inicial: 20 });
+
+      expect(respuesta.status).toBe(409);
+      expect(camposConError(respuesta)).toEqual(['stock_inicial']);
+      expect(filaDe(id)).toMatchObject({ stock_inicial: 50, stock_actual: 10, stock_minimo: 15 });
+    });
+
+    test.each([
+      ['negativo', -1],
+      ['texto', 'diez'],
+      ['texto numérico', '10'],
+      ['nulo', null],
+      ['mayor al máximo', 1_000_001],
+    ])('rechaza con 422 un stock inicial %s', async (_caso, valor) => {
+      const id = idDe('Pollo');
+      const respuesta = await agente.put(`${RUTA}/${id}`).send({ ...POLLO, stock_inicial: valor });
+
+      expect(respuesta.status).toBe(422);
+      expect(camposConError(respuesta)).toEqual(['stock_inicial']);
+      expect(filaDe(id)).toMatchObject({ stock_inicial: 50, stock_actual: 50 });
+    });
+
+    test('un rol de solo lectura no puede corregirlo', async () => {
+      const cocina = await iniciarSesionComo(createApp(), 'cocina');
+      const id = idDe('Pollo');
+
+      expect((await cocina.put(`${RUTA}/${id}`).send({ ...POLLO, stock_inicial: 1 })).status).toBe(403);
+      expect(filaDe(id).stock_inicial).toBe(50);
     });
 
     test('PUT reemplaza: una familia omitida queda vacía', async () => {
