@@ -39,15 +39,15 @@ Relacionado: [[Requerimientos_Funcionales]] · [[Matriz_Trazabilidad]] · [[Regi
 
 **Tareas**
 
-- [ ]  Inicializar repo Git (ramas `main`, `develop`, `test`), `.gitignore`, `.env.example`
-- [ ]  Estructura Express: `src/{routes,controllers,middlewares,services,db,utils}`
-- [ ]  Esquema SQLite: `usuarios`, `productos` + migración inicial
-- [ ]  Seed de usuarios (hash bcrypt) e insumos ([[Reglas_de_Calculo]])
-- [ ]  `POST /api/auth/login`, middleware `authenticate` y `authorize(...roles)`
-- [ ]  CRUD `/api/productos` con validación
-- [ ]  Frontend mínimo: login + listado/formulario de insumos
-- [ ]  Ejecutar TC-01…TC-08 y documentar evidencias
-- [ ]  Script `reset-db.sh`
+- [x]  Inicializar repo Git (ramas `main`, `develop`, `test`), `.gitignore`, `.env.example`
+- [x]  Estructura Express: `src/{routes,controllers,middlewares,services,db,utils}`
+- [x]  Esquema SQLite: `usuarios`, `productos` + migración inicial
+- [x]  Seed de usuarios (hash bcrypt) e insumos ([[Reglas_de_Calculo]])
+- [x]  `POST /api/auth/login`, middleware `authenticate` y `authorize(...roles)`
+- [x]  CRUD `/api/productos` con validación
+- [x]  Frontend mínimo: login + listado/formulario de insumos
+- [x]  Ejecutar TC-01…TC-08 y documentar evidencias
+- [x]  Script `reset-db.sh`
 
 **Entregables:** `Evidencias_Semana1.pdf` · Matriz de casos y trazabilidad inicial · seed-data funcional · 0 críticos abiertos
 
@@ -59,11 +59,11 @@ Relacionado: [[Requerimientos_Funcionales]] · [[Matriz_Trazabilidad]] · [[Regi
 
 **Tareas**
 
-- [ ]  Tablas `movimientos_inventario`, `recetas`, `receta_ingredientes`, `producciones`, `produccion_detalle`
-- [ ]  Servicio de inventario con **transacciones** (`BEGIN IMMEDIATE`/`COMMIT`/`ROLLBACK`) y `CHECK (stock_actual >= 0)`
-- [ ]  Endpoints de entradas/salidas y kardex por producto
-- [ ]  Alerta de stock mínimo
-- [ ]  CRUD de recetas
+- [x]  Tablas `movimientos_inventario`, `recetas`, `receta_ingredientes`, `producciones`, `produccion_detalle`
+- [x]  Servicio de inventario con **transacciones** (`BEGIN IMMEDIATE`/`COMMIT`/`ROLLBACK`) y `CHECK (stock_actual >= 0)`
+- [x]  Endpoints de entradas/salidas y kardex por producto
+- [x]  Alerta de stock mínimo
+- [x]  CRUD de recetas
 - [ ]  Producción con descuento automático (todo o nada) + consumo real vs. teórico
 - [ ]  Pruebas unitarias del cálculo y de integración (Jest + supertest)
 - [ ]  Ejecutar TC-09…TC-18; capturas **antes/después** de TC-15
@@ -79,13 +79,13 @@ Relacionado: [[Requerimientos_Funcionales]] · [[Matriz_Trazabilidad]] · [[Regi
 
 **Tareas**
 
-- [ ]  Tabla `mermas` (`TECNICA` / `FACTOR_HUMANO`) y descuento transaccional
-- [ ]  Historial de mermas con filtro `desde–hasta`
-- [ ]  Servicios de reporte: inventario, kardex, producción, mermas
-- [ ]  Exportación PDF (`pdfkit`) y Excel (`exceljs`) por streaming
-- [ ]  Manejo de rango vacío ("sin registros")
-- [ ]  Ejecutar TC-19…TC-26
-- [ ]  **Regresión desde esta semana** (TC-01, TC-15)
+- [x]  Tabla `mermas` (`TECNICA` / `FACTOR_HUMANO`) y descuento transaccional
+- [x]  Historial de mermas con filtro `desde–hasta`
+- [x]  Servicios de reporte: inventario, kardex, producción, mermas
+- [x]  Exportación PDF (`pdfkit`) y Excel (`exceljs`) por streaming
+- [x]  Manejo de rango vacío ("sin registros")
+- [x]  Ejecutar TC-19…TC-26
+- [x]  **Regresión desde esta semana** (TC-01, TC-15)
 
 **Entregables:** `Evidencias_Semana3.pdf` · PDF y Excel reales generados por el sistema
 
@@ -97,12 +97,12 @@ Relacionado: [[Requerimientos_Funcionales]] · [[Matriz_Trazabilidad]] · [[Regi
 
 **Tareas**
 
-- [ ]  Atributo `familia` en productos; tablas `proveedores`, `requisiciones`, `requisicion_detalle`
-- [ ]  Requisición por familia y específica; número de orden correlativo
-- [ ]  Exportación CSV/Excel con proveedor y nº de orden
-- [ ]  Endpoint y vista de dashboard: producción del día, stock crítico (rojo), mermas del período
-- [ ]  Ocultar/bloquear compras para roles no admin
-- [ ]  Ejecutar TC-27…TC-33 + regresión
+- [x]  Atributo `familia` en productos; tablas `proveedores`, `requisiciones`, `requisicion_detalle`
+- [x]  Requisición por familia y específica; número de orden correlativo
+- [x]  Exportación CSV/Excel con proveedor y nº de orden
+- [x]  Endpoint y vista de dashboard: producción del día, stock crítico (rojo), mermas del período
+- [x]  Ocultar/bloquear compras para roles no admin
+- [x]  Ejecutar TC-27…TC-33 + regresión
 
 **Entregables:** `Evidencias_Semana4.pdf` · CSV de requisición real
 

@@ -38,7 +38,19 @@ class ConflictError extends AppError {
   }
 }
 
+// RNF-03: el inventario nunca queda negativo. details lista cada insumo que no alcanza.
+class StockInsuficienteError extends AppError {
+  constructor(faltantes) {
+    const mensaje =
+      faltantes.length === 1
+        ? `Stock insuficiente de ${faltantes[0].insumo}: se necesitan ${faltantes[0].requerido} y hay ${faltantes[0].disponible}`
+        : 'Stock insuficiente en varios insumos';
+    super(409, 'STOCK_INSUFICIENTE', mensaje, faltantes);
+  }
+}
+
 module.exports = {
+  StockInsuficienteError,
   AppError,
   ValidationError,
   UnauthorizedError,
