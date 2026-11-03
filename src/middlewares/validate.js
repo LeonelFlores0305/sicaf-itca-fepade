@@ -11,7 +11,9 @@ function validate(esquema, fuente = 'body') {
         }))
       );
     }
-    req[fuente] = resultado.data;
+    // En Express 5 req.query es un getter: asignarlo se ignora sin error y el controlador recibiría
+    // los textos sin validar. Se redefine en la propia petición para que llegue lo ya transformado.
+    Object.defineProperty(req, fuente, { value: resultado.data, writable: true, configurable: true, enumerable: true });
     next();
   };
 }
