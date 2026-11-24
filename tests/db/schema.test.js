@@ -56,22 +56,60 @@ describe('capa de datos (PostgreSQL)', () => {
 
     test.each([
       ['localhost sin SSL por defecto', { PGHOST: 'localhost' }, false],
-      ['PGSSL=true lo activa', { PGSSL: 'true' }, { rejectUnauthorized: true }],
+      ['PGSSL=true lo activa y verifica el certificado', { PGSSL: 'true' }, { rejectUnauthorized: true }],
+      ['PGSSL=true sin verificar (último recurso)', { PGSSL: 'true', PGSSL_REJECT_UNAUTHORIZED: 'false' }, { rejectUnauthorized: false }],
       [
-        'PGSSL=true con certificado propio',
-        { PGSSL: 'true', PGSSL_REJECT_UNAUTHORIZED: 'false' },
-        { rejectUnauthorized: false },
+        'PGSSL_CA con el certificado raíz del proveedor, escrito en una línea',
+        { PGSSL: 'true', PGSSL_CA: '-----BEGIN CERTIFICATE-----\\nABC\\n-----END CERTIFICATE-----' },
+        { rejectUnauthorized: true, ca: '-----BEGIN CERTIFICATE-----\nABC\n-----END CERTIFICATE-----' },
       ],
       ['sslmode en DATABASE_URL lo decide la URL', { DATABASE_URL: 'postgresql://u:p@db.example.com:5432/sicaf?sslmode=require' }, undefined],
-    ])('configuración del pool: %s', (caso, entorno, ssl) => {
-      const configuracion = conexion.configuracionPool(entorno);
-      expect(configuracion.ssl).toEqual(ssl);
-      expect(configuracion.options).toBe('-c timezone=UTC');
+    ])('SSL del pool: %s', (caso, entorno, ssl) => {
+      expect(conexion.configuracionPool(entorno).ssl).toEqual(ssl);
+    });
+
+    test('con PGSSL=true se quitan los parámetros ssl* de la URL (pg les daría prioridad)', () => {
+      const { connectionString } = conexion.configuracionPool({
+        DATABASE_URL: 'postgresql://u:p@db.example.com:6543/postgres?sslmode=require&pgbouncer=true',
+        PGSSL: 'true',
+      });
+      expect(connectionString).toBe('postgresql://u:p@db.example.com:6543/postgres?pgbouncer=true');
+    });
+
+    test.each([
+      ['local (PG*): fija la sesión en UTC', { PGHOST: 'localhost' }, '-c timezone=UTC'],
+      ['DATABASE_URL: no envía parámetros de arranque (poolers)', { DATABASE_URL: 'postgresql://u:p@h/db' }, undefined],
+      ['PGSESION_UTC=true lo fuerza', { DATABASE_URL: 'postgresql://u:p@h/db', PGSESION_UTC: 'true' }, '-c timezone=UTC'],
+      ['PGSESION_UTC=false lo quita', { PGHOST: 'localhost', PGSESION_UTC: 'false' }, undefined],
+    ])('zona de la sesión: %s', (caso, entorno, opciones) => {
+      expect(conexion.configuracionPool(entorno).options).toBe(opciones);
     });
 
     test('DATABASE_URL tiene prioridad sobre las variables PG*', () => {
       const url = 'postgresql://postgres:secreto@localhost:5432/otra';
       expect(conexion.configuracionPool({ DATABASE_URL: url, PGDATABASE: 'sicaf' })).toMatchObject({ connectionString: url });
+    });
+
+    // En despliegue la sesión puede no estar en UTC (pooler): los rangos del día deben dar lo mismo.
+    test('los historiales por día no dependen de la zona horaria de la sesión', async () => {
+      const { rangoUtcDelDia } = require('../../src/utils/fechas');
+      const produccionModel = require('../../src/models/produccionModel');
+      await ejecutarSeed();
+      const receta = await conexion.una("SELECT id FROM recetas WHERE nombre = 'Ensalada'");
+      // 02:00 del 2 de noviembre en El Salvador = 08:00 UTC. El día local 2 es [06:00, 06:00) UTC; si los
+      // límites se leyeran en la zona de la sesión, el rango se correría a [12:00, 12:00) y la perdería.
+      await conexion.consulta("INSERT INTO producciones (receta_id, porciones, fecha) VALUES ($1, 1, '2026-11-02 08:00:00+00')", [receta.id]);
+      const { inicio, fin } = rangoUtcDelDia('2026-11-02');
+
+      const enUtc = await produccionModel.listarEntre(inicio, fin);
+      const enElSalvador = await enTransaccion(async () => {
+        await conexion.consulta("SET LOCAL TIME ZONE 'America/El_Salvador'");
+        return produccionModel.listarEntre(inicio, fin);
+      });
+
+      expect(enUtc).toHaveLength(1);
+      expect(enElSalvador).toEqual(enUtc);
+      expect(enElSalvador[0].fecha).toBe('2026-11-02 08:00:00');
     });
   });
 

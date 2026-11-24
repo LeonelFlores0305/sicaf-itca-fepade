@@ -32,20 +32,40 @@ function configuracionPool(entorno = process.env) {
         password: entorno.PGPASSWORD,
       };
 
-  const configuracion = {
-    ...conexion,
-    // Toda la BD trabaja en UTC; el "día" de la cafetería (ZONA_HORARIA) se calcula en utils/fechas.js.
-    options: '-c timezone=UTC',
-    max: Number(entorno.PG_POOL_MAX) || 10,
-  };
+  const configuracion = { ...conexion, max: Number(entorno.PG_POOL_MAX) || 10 };
 
-  const sslEnUrl = /[?&]sslmode=/.test(entorno.DATABASE_URL ?? '');
+  // La app no depende de la zona de la sesión: los límites de los rangos llevan +00 (utils/fechas.js)
+  // y las fechas leídas se normalizan a UTC (textoUtcDeTimestamptz). Aun así, en local la sesión se
+  // fija en UTC para que las consultas a mano (pgAdmin, pruebas) vean lo mismo que la API.
+  // Con DATABASE_URL (despliegue) no se envía: los poolers de Neon y Supabase pueden rechazar
+  // parámetros de arranque. PGSESION_UTC=true|false fuerza una u otra opción.
+  const sesionUtc = entorno.PGSESION_UTC ? entorno.PGSESION_UTC === 'true' : !entorno.DATABASE_URL;
+  if (sesionUtc) configuracion.options = '-c timezone=UTC';
+
+  // SSL:
+  // - Sin nada: apagado (localhost).
+  // - Solo ?sslmode=… en DATABASE_URL: lo decide la URL. Ojo: pg trata require como verify-full
+  //   (verifica el certificado). Sirve con Neon (CA pública); con Supabase falla sin su CA.
+  // - PGSSL=true: lo decide esta configuración. Se quitan los parámetros ssl* de la URL, porque pg
+  //   les da prioridad sobre `ssl`. PGSSL_CA = certificado raíz del proveedor (PEM; se admite "\n"
+  //   escrito en una sola línea). PGSSL_REJECT_UNAUTHORIZED=false cifra sin verificar (último recurso).
+  const sslEnUrl = /[?&](sslmode|ssl)=/.test(entorno.DATABASE_URL ?? '');
   if (entorno.PGSSL === 'true') {
     configuracion.ssl = { rejectUnauthorized: entorno.PGSSL_REJECT_UNAUTHORIZED !== 'false' };
+    if (entorno.PGSSL_CA) configuracion.ssl.ca = entorno.PGSSL_CA.replace(/\\n/g, '\n');
+    if (configuracion.connectionString) configuracion.connectionString = sinParametrosSsl(configuracion.connectionString);
   } else if (!sslEnUrl) {
     configuracion.ssl = false;
   }
   return configuracion;
+}
+
+const PARAMETROS_SSL = ['ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'uselibpqcompat'];
+
+function sinParametrosSsl(cadena) {
+  const url = new URL(cadena);
+  PARAMETROS_SSL.forEach((parametro) => url.searchParams.delete(parametro));
+  return url.toString();
 }
 
 // ---- Pool y consultas ----
