@@ -16,6 +16,8 @@ const PERMISOS = {
       produccion: [ADMINISTRADOR, BODEGUERO, COCINERO, CAJERO],
       stock_critico: [ADMINISTRADOR, BODEGUERO, COCINERO],
       mermas: [ADMINISTRADOR, BODEGUERO],
+      // Tendencias de 14 días (movimientos, producción, cobertura): quien trabaja con insumos.
+      tendencias: [ADMINISTRADOR, BODEGUERO, COCINERO],
     },
   },
   productos: {
