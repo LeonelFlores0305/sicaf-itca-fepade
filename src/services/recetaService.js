@@ -1,4 +1,5 @@
 // Recetas (RF-06). No mueven stock: solo describen cuánto de cada insumo lleva una porción.
+const { esViolacionUnica } = require('../db/connection');
 const { enTransaccion } = require('../db/transaccion');
 const productoModel = require('../models/productoModel');
 const recetaModel = require('../models/recetaModel');
@@ -10,67 +11,66 @@ const MENSAJE_NOMBRE_DUPLICADO = 'Ya existe una receta con ese nombre';
 const errorNombreDuplicado = () =>
   new ConflictError(MENSAJE_NOMBRE_DUPLICADO, [{ campo: 'nombre', mensaje: MENSAJE_NOMBRE_DUPLICADO }]);
 
-function asegurarNombreDisponible(nombre, idPropio) {
+async function asegurarNombreDisponible(nombre, idPropio) {
   const buscado = normalizarNombre(nombre);
-  const ocupado = recetaModel
-    .listarNombres()
-    .some((r) => r.id !== idPropio && normalizarNombre(r.nombre) === buscado);
+  const ocupado = (await recetaModel.listarNombres()).some(
+    (r) => r.id !== idPropio && normalizarNombre(r.nombre) === buscado
+  );
   if (ocupado) throw errorNombreDuplicado();
 }
 
 // Cada ingrediente debe ser un insumo existente y activo. Se informan todos los fallos juntos.
-function asegurarInsumosExistentes(ingredientes) {
-  const errores = ingredientes
-    .map(({ producto_id }, indice) =>
-      productoModel.buscarActivoPorId(producto_id)
-        ? null
-        : { campo: `ingredientes.${indice}.producto_id`, mensaje: 'El insumo no existe' }
-    )
-    .filter(Boolean);
+async function asegurarInsumosExistentes(ingredientes) {
+  const errores = [];
+  for (const [indice, { producto_id }] of ingredientes.entries()) {
+    if (!(await productoModel.buscarActivoPorId(producto_id))) {
+      errores.push({ campo: `ingredientes.${indice}.producto_id`, mensaje: 'El insumo no existe' });
+    }
+  }
   if (errores.length) throw new ValidationError(errores);
 }
 
-function guardar(operacion) {
+async function guardar(operacion) {
   try {
-    return enTransaccion(operacion);
+    return await enTransaccion(operacion);
   } catch (error) {
-    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') throw errorNombreDuplicado();
+    if (esViolacionUnica(error)) throw errorNombreDuplicado();
     throw error;
   }
 }
 
-function obtener(id) {
-  const receta = recetaModel.buscarActivaPorId(id);
+async function obtener(id) {
+  const receta = await recetaModel.buscarActivaPorId(id);
   if (!receta) throw new NotFoundError('Receta no encontrada');
-  return { ...receta, ingredientes: recetaModel.listarIngredientes(id) };
+  return { ...receta, ingredientes: await recetaModel.listarIngredientes(id) };
 }
 
-const listar = () => recetaModel.listarActivas().toSorted((a, b) => compararNombres(a.nombre, b.nombre));
+const listar = async () => (await recetaModel.listarActivas()).toSorted((a, b) => compararNombres(a.nombre, b.nombre));
 
 function crear({ nombre, ingredientes }) {
-  return guardar(() => {
-    asegurarNombreDisponible(nombre);
-    asegurarInsumosExistentes(ingredientes);
-    const id = recetaModel.crear(nombre);
-    recetaModel.reemplazarIngredientes(id, ingredientes);
+  return guardar(async () => {
+    await asegurarNombreDisponible(nombre);
+    await asegurarInsumosExistentes(ingredientes);
+    const id = await recetaModel.crear(nombre);
+    await recetaModel.reemplazarIngredientes(id, ingredientes);
     return obtener(id);
   });
 }
 
 function actualizar(id, { nombre, ingredientes }) {
-  return guardar(() => {
-    obtener(id);
-    asegurarNombreDisponible(nombre, id);
-    asegurarInsumosExistentes(ingredientes);
-    recetaModel.renombrar(id, nombre);
-    recetaModel.reemplazarIngredientes(id, ingredientes);
+  return guardar(async () => {
+    await obtener(id);
+    await asegurarNombreDisponible(nombre, id);
+    await asegurarInsumosExistentes(ingredientes);
+    await recetaModel.renombrar(id, nombre);
+    await recetaModel.reemplazarIngredientes(id, ingredientes);
     return obtener(id);
   });
 }
 
 // Eliminación lógica: las producciones ya registradas siguen apuntando a la receta.
-function eliminar(id) {
-  if (recetaModel.desactivar(id) === 0) throw new NotFoundError('Receta no encontrada');
+async function eliminar(id) {
+  if ((await recetaModel.desactivar(id)) === 0) throw new NotFoundError('Receta no encontrada');
 }
 
 module.exports = { listar, obtener, crear, actualizar, eliminar };

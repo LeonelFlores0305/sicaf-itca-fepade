@@ -1,7 +1,8 @@
 // Producción con descuento automático (RF-07) y consumo real contra teórico (RF-08).
-// Todo o nada: la producción, su detalle y cada descuento de inventario viajan en UNA transacción
-// BEGIN IMMEDIATE. Si un solo insumo no alcanza, se lanza el error antes de escribir y, por si algo
-// fallara después, el ROLLBACK deshace todo: nunca queda un descuento parcial (TC-17).
+// Todo o nada: la producción, su detalle y cada descuento de inventario viajan en UNA transacción.
+// Los insumos de la receta se bloquean (FOR UPDATE) antes de validar el stock: nadie más puede
+// moverlos hasta el COMMIT. Si un solo insumo no alcanza, se lanza el error antes de escribir y,
+// por si algo fallara después, el ROLLBACK deshace todo: nunca queda un descuento parcial (TC-17).
 const { enTransaccion } = require('../db/transaccion');
 const produccionModel = require('../models/produccionModel');
 const productoModel = require('../models/productoModel');
@@ -11,10 +12,10 @@ const { calcularConsumo, faltantes } = require('../utils/calculoProduccion');
 const { diaLocal, rangoUtcDelDia } = require('../utils/fechas');
 const { ConflictError, NotFoundError, StockInsuficienteError, ValidationError } = require('../utils/errores');
 
-function obtenerReceta(recetaId) {
-  const receta = recetaModel.buscarActivaPorId(recetaId);
+async function obtenerReceta(recetaId) {
+  const receta = await recetaModel.buscarActivaPorId(recetaId);
   if (!receta) throw new NotFoundError('Receta no encontrada');
-  return { ...receta, ingredientes: recetaModel.listarIngredientes(recetaId) };
+  return { ...receta, ingredientes: await recetaModel.listarIngredientes(recetaId) };
 }
 
 // Solo se puede declarar consumo real de insumos que la receta lleva.
@@ -31,11 +32,13 @@ function consumoRealComoMapa(consumoReal, ingredientes) {
   return new Map(consumoReal.map(({ producto_id, cantidad_real }) => [producto_id, cantidad_real]));
 }
 
-// Lee el stock dentro de la transacción. Un insumo eliminado no puede consumirse.
-function stockDeIngredientes(ingredientes) {
+// Lee y bloquea el stock dentro de la transacción. Siempre en orden de id: dos producciones que
+// comparten insumos los bloquean en el mismo orden y no pueden quedar esperándose (deadlock).
+// Un insumo eliminado no puede consumirse.
+async function stockDeIngredientes(ingredientes) {
   const stock = new Map();
-  for (const { producto_id, insumo } of ingredientes) {
-    const producto = productoModel.buscarActivoPorId(producto_id);
+  for (const { producto_id, insumo } of ingredientes.toSorted((a, b) => a.producto_id - b.producto_id)) {
+    const producto = await productoModel.buscarActivoPorId(producto_id, { bloquear: true });
     if (!producto) {
       throw new ConflictError(`El insumo ${insumo} fue eliminado: edita la receta antes de producir`);
     }
@@ -44,28 +47,28 @@ function stockDeIngredientes(ingredientes) {
   return stock;
 }
 
-function obtener(id) {
-  const produccion = produccionModel.buscarPorId(id);
+async function obtener(id) {
+  const produccion = await produccionModel.buscarPorId(id);
   if (!produccion) throw new NotFoundError('Producción no encontrada');
-  return { ...produccion, detalle: produccionModel.listarDetalle(id) };
+  return { ...produccion, detalle: await produccionModel.listarDetalle(id) };
 }
 
 function registrar({ receta_id, porciones, consumo_real = [] }, usuarioId) {
-  return enTransaccion(() => {
-    const receta = obtenerReceta(receta_id);
+  return enTransaccion(async () => {
+    const receta = await obtenerReceta(receta_id);
     const consumo = calcularConsumo(receta.ingredientes, porciones, consumoRealComoMapa(consumo_real, receta.ingredientes));
 
     // Se valida TODO antes de escribir: el error lista cada insumo que no alcanza.
-    const sinStock = faltantes(consumo, stockDeIngredientes(receta.ingredientes));
+    const sinStock = faltantes(consumo, await stockDeIngredientes(receta.ingredientes));
     if (sinStock.length) throw new StockInsuficienteError(sinStock);
 
-    const id = produccionModel.crear({ receta_id: receta.id, porciones, usuario_id: usuarioId });
+    const id = await produccionModel.crear({ receta_id: receta.id, porciones, usuario_id: usuarioId });
     const saldos = [];
     for (const linea of consumo) {
-      produccionModel.agregarDetalle(id, linea);
+      await produccionModel.agregarDetalle(id, linea);
       // Un consumo real de 0 queda en el detalle, pero no mueve stock: no hay movimiento que registrar.
       if (linea.cantidad_real === 0) continue;
-      const { producto } = inventarioService.aplicarMovimiento({
+      const { producto } = await inventarioService.aplicarMovimiento({
         productoId: linea.producto_id,
         tipo: 'PRODUCCION',
         cantidad: linea.cantidad_real,
@@ -84,14 +87,14 @@ function registrar({ receta_id, porciones, consumo_real = [] }, usuarioId) {
       });
     }
 
-    return { produccion: obtener(id), saldos };
+    return { produccion: await obtener(id), saldos };
   });
 }
 
 // Historial de un día local (TC-18). Sin fecha: hoy en la zona de la cafetería.
-function listarDelDia(dia = diaLocal()) {
+async function listarDelDia(dia = diaLocal()) {
   const { inicio, fin } = rangoUtcDelDia(dia);
-  const producciones = produccionModel.listarEntre(inicio, fin);
+  const producciones = await produccionModel.listarEntre(inicio, fin);
   return {
     fecha: dia,
     producciones,

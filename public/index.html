@@ -10,6 +10,13 @@
   <!-- Sin defer: fija el tema antes del primer pintado para que no haya destello. -->
   <script src="tema.js"></script>
   <link rel="stylesheet" href="estilos.css">
+  <!-- Componentes de interfaz antes que app.js: el orden de los scripts diferidos se respeta. -->
+  <script src="componentes/avisos.js" defer></script>
+  <script src="componentes/calendario.js" defer></script>
+  <script src="componentes/categorias.js" defer></script>
+  <script src="componentes/desplegable.js" defer></script>
+  <script src="componentes/graficos.js" defer></script>
+  <script src="componentes/ayuda.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -37,6 +44,19 @@
     <symbol id="i-usuarios" viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20v-1a6 6 0 0 1 12 0v1M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14a6 6 0 0 1 3 5v1"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
     <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <!-- Estados, avisos, calendario y enlaces. -->
+    <symbol id="i-ok" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l2.5 2.5L16 9.5"/></symbol>
+    <symbol id="i-error" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9l6 6M15 9l-6 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M10.3 4.2L2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0zM12 9.5v4M12 17h.01"/></symbol>
+    <symbol id="i-calendario" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-chevron-izq" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-chevron-der" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-chevron-abajo" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-externo" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-flecha-izq" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-descarga" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
   </svg>
 
   <noscript><p class="sin-script">SICAF necesita JavaScript activado para funcionar.</p></noscript>
@@ -68,18 +88,18 @@
         <form id="form-login" novalidate>
           <div class="campo">
             <label for="username">Usuario</label>
-            <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" aria-describedby="error-login" required>
+            <input id="username" data-help="Escribe el usuario que te dio la administración." name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" aria-describedby="error-login" required>
           </div>
           <div class="campo">
             <label for="password">Contraseña</label>
             <div class="campo-clave">
               <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" aria-describedby="error-login aviso-mayusculas" required>
-              <button class="ver-clave" id="ver-clave" type="button" aria-pressed="false" aria-label="Mostrar contraseña">Mostrar</button>
+              <button class="ver-clave" id="ver-clave" data-help="Muestra u oculta la contraseña para revisar que la escribiste bien." type="button" aria-pressed="false" aria-label="Mostrar contraseña">Mostrar</button>
             </div>
             <p class="nota-campo" id="aviso-mayusculas" hidden>Bloq Mayús está activado.</p>
           </div>
           <p class="error" id="error-login" role="alert" hidden></p>
-          <button class="boton boton-entrar" id="boton-login" type="submit">Entrar</button>
+          <button class="boton boton-entrar" id="boton-login" data-help="Entra al sistema con tu usuario y contraseña." type="submit">Entrar</button>
         </form>
     </section>
   </main>
@@ -92,11 +112,11 @@
         <span class="marca-nombre">SICAF</span>
       </div>
       <div class="barra-controles">
-        <button class="boton-tema" type="button">
+        <button class="boton-tema" type="button" data-help="Cambia entre tema claro y oscuro. Tu elección se recuerda en este equipo.">
           <svg class="icono icono-luna" aria-hidden="true"><use href="#i-luna"/></svg>
           <svg class="icono icono-sol" aria-hidden="true"><use href="#i-sol"/></svg>
         </button>
-        <button class="boton-menu" id="abrir-menu" type="button" aria-expanded="false" aria-controls="lateral">
+        <button class="boton-menu" id="abrir-menu" data-help="Abre el menú con los módulos que tu rol puede usar." type="button" aria-expanded="false" aria-controls="lateral">
           <svg class="icono" aria-hidden="true"><use href="#i-menu"/></svg>
           Menú
         </button>
@@ -116,7 +136,7 @@
           <img class="marca-logo logo-claro" src="img/logo-itca-fepade.png" width="541" height="187" alt="ITCA FEPADE">
           <img class="marca-logo logo-oscuro" src="img/logo-itca-fepade-oscuro.png" width="541" height="187" alt="ITCA FEPADE">
           <div class="lateral-controles">
-            <button class="boton-tema" type="button">
+            <button class="boton-tema" type="button" data-help="Cambia entre tema claro y oscuro. Tu elección se recuerda en este equipo.">
               <svg class="icono icono-luna" aria-hidden="true"><use href="#i-luna"/></svg>
               <svg class="icono icono-sol" aria-hidden="true"><use href="#i-sol"/></svg>
             </button>
@@ -129,7 +149,7 @@
         <p class="marca-sede">Cafetería ITCA, Santa Tecla</p>
       </div>
 
-      <nav class="menu" id="menu" aria-label="Módulos"></nav>
+      <nav class="menu" id="menu" data-help="Módulos del sistema. Solo ves los de tu rol; «Lectura» significa que puedes consultar pero no registrar." aria-label="Módulos"></nav>
 
       <div class="cuenta">
         <span class="inicial" id="cuenta-inicial" aria-hidden="true"></span>
@@ -137,7 +157,7 @@
           <p class="cuenta-nombre" id="cuenta-nombre"></p>
           <p class="cuenta-rol" id="cuenta-rol"></p>
         </div>
-        <button class="accion" id="boton-salir" type="button">Salir</button>
+        <button class="accion" id="boton-salir" data-help="Cierra tu sesión. Hazlo siempre al terminar si el equipo es compartido." type="button">Salir</button>
       </div>
     </aside>
 
@@ -154,13 +174,11 @@
           <h1 id="titulo-vista" tabindex="-1"></h1>
           <p class="titulo-nota" id="nota-vista" aria-live="polite"></p>
         </div>
-        <button class="boton boton-auto" id="boton-nuevo" type="button" hidden>Nuevo insumo</button>
+        <button class="boton boton-auto" id="boton-nuevo" data-help="Crea un registro nuevo en el módulo que estás viendo." type="button" hidden>Nuevo insumo</button>
       </div>
 
-      <p class="error" id="error-app" role="alert" hidden></p>
-
       <section id="vista-insumos" aria-label="Listado de insumos" hidden>
-        <table class="tabla" id="tabla-insumos" hidden>
+        <table class="tabla" id="tabla-insumos" data-help="Lista de insumos con su unidad, stock actual y stock mínimo. Usa «Editar» para cambiar sus datos." hidden>
           <thead>
             <tr>
               <th scope="col">Insumo</th>
@@ -179,7 +197,7 @@
 
       <section class="dos-columnas" id="vista-usuarios" aria-label="Cuentas del personal" hidden>
         <div>
-          <table class="tabla" id="tabla-usuarios" hidden>
+          <table class="tabla" id="tabla-usuarios" data-help="Cuentas del personal con su rol y si están activas." hidden>
             <thead>
               <tr>
                 <th scope="col">Usuario</th>
@@ -193,7 +211,7 @@
           <p class="estado" id="estado-usuarios" role="status"></p>
           <button class="accion estado-accion" id="reintentar-usuarios" type="button" hidden>Reintentar</button>
         </div>
-        <div class="tarjeta" id="tarjeta-roles" hidden>
+        <div class="tarjeta" id="tarjeta-roles" data-help="Cuántas cuentas activas hay de cada rol." hidden>
           <h2>Cuentas activas por rol</h2>
           <dl class="datos" id="cuentas-por-rol"></dl>
         </div>
@@ -202,15 +220,22 @@
       <!-- RF-04, RF-05: existencias con alerta, registro de movimientos e historial por insumo.
            Sin la palabra del módulo: la página previa al login no debe revelar nada (loginPublico.test). -->
       <section id="vista-movimientos" aria-labelledby="titulo-vista" hidden>
-        <div class="aviso-stock" id="aviso-stock" hidden>
-          <h2 id="aviso-stock-titulo"></h2>
-          <ul class="aviso-stock-lista" id="aviso-stock-lista"></ul>
-        </div>
+        <!-- Alerta de stock mínimo: cada insumo con su nivel, su medidor y la acción de reponer. -->
+        <section class="alerta-stock" id="aviso-stock" data-help="Insumos que llegaron a su stock mínimo o bajaron de él. Conviene reponerlos pronto." aria-labelledby="aviso-stock-titulo" hidden>
+          <header class="alerta-stock-cabecera">
+            <svg class="icono alerta-stock-icono" aria-hidden="true"><use href="#i-alerta"/></svg>
+            <div>
+              <h2 id="aviso-stock-titulo"></h2>
+              <p class="alerta-stock-texto" id="aviso-stock-texto"></p>
+            </div>
+          </header>
+          <ul class="alerta-stock-lista" id="aviso-stock-lista"></ul>
+        </section>
 
         <div class="dos-columnas" id="mov-columnas">
           <div>
             <h2 class="subtitulo">Existencias</h2>
-            <table class="tabla" id="tabla-existencias" hidden>
+            <table class="tabla" id="tabla-existencias" data-help="Stock de cada insumo. Haz clic en una fila para elegirlo en el formulario y ver su historial." hidden>
               <thead>
                 <tr>
                   <th scope="col">Insumo</th>
@@ -226,9 +251,11 @@
             <button class="accion estado-accion" id="reintentar-existencias" type="button" hidden>Reintentar</button>
           </div>
 
-          <form class="tarjeta" id="form-movimiento" novalidate hidden>
+          <form class="tarjeta panel-lateral" id="form-movimiento" data-help="Registra una entrada (llegó mercadería) o una salida (se usó o se retiró). Antes de guardar se pide confirmación." novalidate hidden>
             <h2>Registrar movimiento</h2>
-            <fieldset class="selector-tipo">
+            <!-- Ficha del insumo elegido: deja claro sobre qué registro se trabaja. -->
+            <div class="ficha" id="ficha-movimiento" aria-live="polite" hidden></div>
+            <fieldset class="selector-tipo" data-help="Entrada suma stock; salida lo resta.">
               <legend class="solo-lector">Tipo de movimiento</legend>
               <label><input type="radio" name="tipo" value="entradas" checked> Entrada</label>
               <label><input type="radio" name="tipo" value="salidas"> Salida</label>
@@ -254,16 +281,19 @@
             </div>
 
             <p class="error" id="error-movimiento" role="alert" hidden></p>
-            <p class="confirmacion" id="confirmacion-movimiento" role="status" hidden></p>
             <button class="boton" id="boton-movimiento" type="submit">Registrar entrada</button>
           </form>
         </div>
 
-        <section class="historial-detalle" id="historial-detalle" aria-labelledby="titulo-historial" hidden>
+        <section class="historial-detalle" id="historial-detalle" data-help="Historial del insumo elegido: cada movimiento con la cantidad, el saldo que dejó y quién lo registró." aria-labelledby="titulo-historial" hidden>
           <div class="historial-cabecera">
             <h2 id="titulo-historial"></h2>
             <dl class="totales" id="historial-totales"></dl>
           </div>
+          <figure class="grafico" id="figura-saldo">
+            <figcaption class="grafico-titulo">Saldo en el tiempo</figcaption>
+            <div class="grafico-saldo" id="grafico-saldo"></div>
+          </figure>
           <table class="tabla" id="tabla-historial">
             <thead>
               <tr>
@@ -285,7 +315,7 @@
       <!-- Recetas (RF-06): ingredientes y cantidad por porción. -->
       <section class="dos-columnas" id="vista-recetas" aria-labelledby="titulo-vista" hidden>
         <div>
-          <table class="tabla" id="tabla-recetas" hidden>
+          <table class="tabla" id="tabla-recetas" data-help="Recetas registradas. «Ver» la abre en grande; «Editar» y «Eliminar» piden confirmación antes de guardar." hidden>
             <thead>
               <tr>
                 <th scope="col">Receta</th>
@@ -298,16 +328,42 @@
           <p class="estado" id="estado-recetas" role="status"></p>
           <button class="accion estado-accion" id="reintentar-recetas" type="button" hidden>Reintentar</button>
         </div>
-        <div class="tarjeta" id="tarjeta-receta" aria-live="polite" hidden>
-          <h2 id="receta-nombre"></h2>
+        <div class="tarjeta panel-lateral" id="tarjeta-receta" data-help="Resumen de la receta elegida: cuánto de cada insumo lleva una porción." aria-live="polite" hidden>
+          <div class="ficha ficha-encabezado" id="ficha-receta">
+            <p class="ficha-etiqueta">Receta seleccionada</p>
+            <h2 class="ficha-nombre" id="receta-nombre"></h2>
+            <p class="ficha-meta" id="receta-meta"></p>
+          </div>
           <p class="tarjeta-texto">Cantidad de cada insumo para una porción.</p>
           <dl class="datos" id="receta-ingredientes"></dl>
+          <div class="tarjeta-acciones">
+            <button class="boton boton-auto boton-secundario" id="receta-ver-completa" type="button">Ver receta completa</button>
+            <a class="enlace" id="receta-nueva-pestana" data-help="Abre la receta en otra pestaña a pantalla completa, sin menús: cómoda para tenerla a la vista mientras se prepara." href="#/recetas" target="_blank" rel="noopener">Abrir en una nueva pestaña<svg class="icono" aria-hidden="true"><use href="#i-externo"/></svg></a>
+          </div>
         </div>
+      </section>
+
+      <!-- Receta en página completa (#/recetas/<id>): la misma vista que el diálogo, con dirección propia. -->
+      <section id="vista-receta" aria-labelledby="titulo-vista" hidden>
+        <!-- Solo en pantalla completa (#/recetas/<id>/pantalla): reemplaza el menú y la barra superior. -->
+        <header class="pantalla-barra">
+          <p class="pantalla-marca"><span class="marca-nombre">SICAF</span><span class="pantalla-seccion">Receta</span></p>
+          <div class="pantalla-acciones">
+            <button class="boton boton-auto boton-secundario" id="pantalla-imprimir" type="button" data-help="Imprime la receta sin menús ni botones.">Imprimir</button>
+            <a class="boton boton-auto boton-secundario" id="pantalla-en-sicaf" href="#/recetas" data-help="Vuelve a ver la receta dentro del sistema, con el menú.">Abrir en SICAF</a>
+            <button class="boton-tema" type="button" data-help="Cambia entre tema claro y oscuro.">
+              <svg class="icono icono-luna" aria-hidden="true"><use href="#i-luna"/></svg>
+              <svg class="icono icono-sol" aria-hidden="true"><use href="#i-sol"/></svg>
+            </button>
+          </div>
+        </header>
+        <a class="enlace enlace-volver" href="#/recetas"><svg class="icono" aria-hidden="true"><use href="#i-flecha-izq"/></svg>Volver a Recetas</a>
+        <div id="receta-pagina" aria-live="polite"></div>
       </section>
 
       <!-- Producción (RF-07, RF-08): descuento automático, todo o nada, y consumo real contra teórico. -->
       <section id="vista-produccion" aria-labelledby="titulo-vista" hidden>
-        <form class="tarjeta produccion-form" id="form-produccion" novalidate hidden>
+        <form class="tarjeta produccion-form" id="form-produccion" data-help="Registra las porciones preparadas. Se descuentan todos los ingredientes a la vez; si uno no alcanza, no se descuenta ninguno." novalidate hidden>
           <h2>Registrar producción</h2>
           <div class="produccion-campos">
             <div class="campo">
@@ -321,9 +377,9 @@
               <p class="error-campo" id="error-prod-porciones" hidden></p>
             </div>
           </div>
-          <p class="alcance" id="prod-alcance" aria-live="polite"></p>
+          <p class="alcance" id="prod-alcance" data-help="Cuántas porciones alcanzan con el stock actual de cada ingrediente." aria-live="polite"></p>
 
-          <table class="tabla tabla-consumo" id="tabla-consumo" hidden>
+          <table class="tabla tabla-consumo" id="tabla-consumo" data-help="Lo que se descontará de cada ingrediente. Si en realidad usaste otra cantidad, escríbela en «Real»." hidden>
             <caption class="solo-lector">Consumo de cada ingrediente. El consumo real es opcional: si se deja vacío se descuenta el teórico.</caption>
             <thead>
               <tr>
@@ -339,7 +395,6 @@
 
           <p class="error" id="error-produccion" role="alert" hidden></p>
           <div class="produccion-acciones">
-            <p class="confirmacion" id="confirmacion-produccion" role="status" hidden></p>
             <button class="boton boton-auto" id="boton-producir" type="submit">Registrar producción</button>
           </div>
         </form>
@@ -348,13 +403,14 @@
           <div>
             <div class="historial-cabecera">
               <h2 id="titulo-producciones">Producciones del día</h2>
-              <div class="filtro-fecha">
-                <label for="prod-fecha">Día</label>
-                <input id="prod-fecha" type="date" aria-describedby="error-prod-fecha">
+              <div class="filtro-fecha" data-help="Elige el día para ver sus producciones.">
+                <label for="prod-dia">Día</label>
+                <div class="calendario" data-calendario="dia" data-id="prod-dia" data-desde="prod-fecha" data-describe="error-prod-fecha"></div>
+                <input id="prod-fecha" type="hidden">
               </div>
             </div>
             <p class="error-campo" id="error-prod-fecha" hidden></p>
-            <table class="tabla" id="tabla-producciones" hidden>
+            <table class="tabla" id="tabla-producciones" data-help="Producciones del día elegido. Haz clic en una para ver lo que consumió." hidden>
               <thead>
                 <tr>
                   <th scope="col">Hora</th>
@@ -371,9 +427,12 @@
             <button class="accion estado-accion" id="reintentar-producciones" type="button" hidden>Reintentar</button>
           </div>
 
-          <div class="tarjeta" id="tarjeta-produccion" aria-live="polite" hidden>
-            <h2 id="produccion-titulo"></h2>
-            <p class="tarjeta-texto" id="produccion-subtitulo"></p>
+          <div class="tarjeta panel-lateral" id="tarjeta-produccion" data-help="Detalle de la producción elegida: consumo teórico contra real de cada ingrediente." aria-live="polite" hidden>
+            <div class="ficha ficha-encabezado" id="ficha-produccion">
+              <p class="ficha-etiqueta">Producción seleccionada</p>
+              <h2 class="ficha-nombre" id="produccion-titulo"></h2>
+              <p class="ficha-meta" id="produccion-subtitulo"></p>
+            </div>
             <table class="tabla tabla-compacta">
               <thead>
                 <tr>
@@ -392,20 +451,18 @@
       <!-- Mermas (RF-09, RF-10): registro con descuento de inventario e historial desde–hasta. -->
       <section class="dos-columnas" id="vista-mermas" aria-labelledby="titulo-vista" hidden>
         <div>
-          <form class="filtro-rango" id="filtro-mermas" novalidate>
-            <div class="campo">
-              <label for="mermas-desde">Desde</label>
-              <input id="mermas-desde" name="desde" type="date" aria-describedby="error-mermas-filtro" required>
-            </div>
-            <div class="campo">
-              <label for="mermas-hasta">Hasta</label>
-              <input id="mermas-hasta" name="hasta" type="date" aria-describedby="error-mermas-filtro" required>
+          <form class="filtro-rango" id="filtro-mermas" data-help="Elige el período y pulsa «Consultar» para ver las mermas de esas fechas." novalidate>
+            <div class="campo campo-periodo">
+              <label for="mermas-periodo">Período</label>
+              <div class="calendario" data-calendario="rango" data-id="mermas-periodo" data-desde="mermas-desde" data-hasta="mermas-hasta" data-describe="error-mermas-filtro"></div>
+              <input id="mermas-desde" name="desde" type="hidden">
+              <input id="mermas-hasta" name="hasta" type="hidden">
             </div>
             <button class="boton boton-auto boton-secundario" type="submit">Consultar</button>
           </form>
           <p class="error-campo" id="error-mermas-filtro" hidden></p>
 
-          <table class="tabla" id="tabla-mermas" hidden>
+          <table class="tabla" id="tabla-mermas" data-help="Mermas del período, con su tipo, motivo y quién las registró." hidden>
             <thead>
               <tr>
                 <th scope="col">Fecha</th>
@@ -421,7 +478,7 @@
           <p class="estado" id="estado-mermas" role="status"></p>
           <button class="accion estado-accion" id="reintentar-mermas" type="button" hidden>Reintentar</button>
 
-          <section class="totales-mermas" id="totales-mermas" aria-labelledby="titulo-totales-mermas" hidden>
+          <section class="totales-mermas" id="totales-mermas" data-help="Total del período por insumo, separado en técnica y factor humano." aria-labelledby="titulo-totales-mermas" hidden>
             <h2 id="titulo-totales-mermas">Total del período por insumo</h2>
             <table class="tabla tabla-compacta">
               <thead>
@@ -437,8 +494,9 @@
           </section>
         </div>
 
-        <form class="tarjeta" id="form-merma" novalidate hidden>
+        <form class="tarjeta panel-lateral" id="form-merma" data-help="Registra una pérdida de insumo: técnica (cáscaras, recortes) o por factor humano (derrames, caídas). Descuenta stock." novalidate hidden>
           <h2>Registrar merma</h2>
+          <div class="ficha" id="ficha-merma" aria-live="polite" hidden></div>
           <fieldset class="selector-tipo">
             <legend class="solo-lector">Tipo de merma</legend>
             <label><input type="radio" name="tipo" value="TECNICA" checked> Técnica</label>
@@ -466,17 +524,30 @@
           </div>
 
           <p class="error" id="error-merma" role="alert" hidden></p>
-          <p class="confirmacion" id="confirmacion-merma" role="status" hidden></p>
           <button class="boton" id="boton-merma" type="submit">Registrar merma</button>
         </form>
       </section>
 
       <!-- Panel (RF-14). Cada bloque abre con su propia cifra; el servidor solo envía los del rol. -->
       <section class="panel" id="vista-dashboard" aria-labelledby="titulo-vista" hidden>
-        <section class="tarjeta bloque-panel bloque-critico" id="panel-critico" aria-labelledby="titulo-critico" hidden>
+        <!-- Período del panel: gobierna los gráficos, los hallazgos y las mermas. -->
+        <div class="panel-barra" data-help="Elige el período que quieres revisar. Los gráficos, los hallazgos y las mermas se recalculan al instante.">
+          <fieldset class="segmentado" id="filtro-periodo">
+            <legend class="solo-lector">Período del panel</legend>
+            <label><input type="radio" name="periodo" value="hoy"><span>Hoy</span></label>
+            <label><input type="radio" name="periodo" value="14d" checked><span>Últimos 14 días</span></label>
+            <label><input type="radio" name="periodo" value="1m"><span>Último mes</span></label>
+            <label><input type="radio" name="periodo" value="2m"><span>Últimos 2 meses</span></label>
+            <label><input type="radio" name="periodo" value="3m"><span>Últimos 3 meses</span></label>
+          </fieldset>
+          <p class="panel-barra-nota" id="periodo-rango" aria-live="polite"></p>
+        </div>
+        <p class="error-campo bloque-ancho" id="error-panel" hidden></p>
+
+        <section class="tarjeta bloque-panel bloque-critico" id="panel-critico" data-help="Insumos en su mínimo o por debajo, del más urgente al menos urgente." aria-labelledby="titulo-critico" hidden>
           <header class="bloque-cabecera">
             <h2 id="titulo-critico">Stock crítico</h2>
-            <a class="enlace" id="panel-ir-compras" href="#/compras" hidden>Ir a Compras</a>
+            <a class="enlace" id="panel-ir-compras" href="#/compras" hidden>Ir a Compras<svg class="icono" aria-hidden="true"><use href="#i-flecha"/></svg></a>
           </header>
           <p class="cifra-panel"><span id="panel-critico-total">0</span> <span class="cifra-unidad" id="panel-critico-texto">insumos en su mínimo o por debajo</span></p>
           <table class="tabla tabla-compacta" id="tabla-critico" hidden>
@@ -486,6 +557,7 @@
                 <th scope="col" class="num">Stock</th>
                 <th scope="col" class="num">Mínimo</th>
                 <th scope="col" class="num">Falta</th>
+                <th scope="col" class="col-medidor">Cobertura</th>
                 <th scope="col" class="col-acciones" id="col-pedir" hidden><span class="solo-lector">Acción</span></th>
               </tr>
             </thead>
@@ -494,33 +566,73 @@
           <p class="vacio-bloque" id="vacio-critico" hidden>Ningún insumo está en su mínimo. Todo el inventario alcanza.</p>
         </section>
 
-        <section class="tarjeta bloque-panel" id="panel-produccion" aria-labelledby="titulo-panel-produccion" hidden>
+        <section class="tarjeta bloque-panel" id="panel-produccion" data-help="Lo producido hoy, sumado por receta." aria-labelledby="titulo-panel-produccion" hidden>
           <header class="bloque-cabecera">
             <h2 id="titulo-panel-produccion">Producción de hoy</h2>
-            <a class="enlace" id="panel-ir-produccion" href="#/produccion" hidden>Ver producción</a>
+            <a class="enlace" id="panel-ir-produccion" href="#/produccion" hidden>Ver producción<svg class="icono" aria-hidden="true"><use href="#i-flecha"/></svg></a>
           </header>
           <p class="cifra-panel"><span id="panel-porciones">0</span> <span class="cifra-unidad" id="panel-porciones-texto">porciones</span></p>
-          <ul class="lista-panel" id="lista-produccion-panel" hidden></ul>
+          <figure class="grafico" id="figura-produccion" hidden>
+            <figcaption class="grafico-titulo">Porciones por receta</figcaption>
+            <div id="grafico-produccion"></div>
+          </figure>
+          <h3 class="grafico-titulo" id="titulo-lista-produccion" hidden>Registros del día</h3>
+          <ul class="lista-panel" id="lista-produccion-panel" aria-labelledby="titulo-lista-produccion" hidden></ul>
           <p class="vacio-bloque" id="vacio-produccion" hidden>Aún no se registra producción hoy.</p>
         </section>
 
-        <section class="tarjeta bloque-panel bloque-ancho" id="panel-mermas" aria-labelledby="titulo-panel-mermas" hidden>
+        <!-- Tendencias del período (gráficos): lo que el servidor envía en panel.tendencias. -->
+        <section class="tarjeta bloque-panel bloque-ancho" id="panel-tendencias" aria-labelledby="titulo-tendencias" hidden>
           <header class="bloque-cabecera">
-            <h2 id="titulo-panel-mermas">Mermas del período</h2>
-            <form class="filtro-rango filtro-panel" id="filtro-panel" novalidate>
-              <div class="campo">
-                <label for="panel-desde">Desde</label>
-                <input id="panel-desde" name="desde" type="date" aria-describedby="error-panel" required>
-              </div>
-              <div class="campo">
-                <label for="panel-hasta">Hasta</label>
-                <input id="panel-hasta" name="hasta" type="date" aria-describedby="error-panel" required>
-              </div>
-              <button class="boton boton-auto boton-secundario" type="submit">Consultar</button>
-            </form>
+            <h2 id="titulo-tendencias">Últimos 14 días</h2>
+            <p class="tarjeta-texto" id="tendencias-periodo"></p>
           </header>
-          <p class="error-campo" id="error-panel" hidden></p>
+          <dl class="hallazgos" id="tendencias-hallazgos" data-help="Las cifras clave del período elegido, cada una con su contexto debajo."></dl>
+          <div class="graficos-rejilla">
+            <figure class="grafico-tarjeta grafico-ancho">
+              <figcaption><span class="grafico-nombre" id="nombre-movimientos">Entradas y salidas por día</span><span class="grafico-nota">Cuántos movimientos, no cantidades: libras y litros no se suman.</span></figcaption>
+              <div class="grafico-lienzo" id="grafico-movimientos" data-help="Entradas arriba y salidas abajo. Pasa el puntero sobre una barra para ver su detalle."></div>
+            </figure>
+            <figure class="grafico-tarjeta">
+              <figcaption><span class="grafico-nombre" id="nombre-porciones">Porciones producidas por día</span></figcaption>
+              <div class="grafico-lienzo" id="grafico-porciones" data-help="Porciones producidas en cada día (o en cada hora, si eliges «Hoy»)."></div>
+            </figure>
+            <figure class="grafico-tarjeta">
+              <figcaption><span class="grafico-nombre">Producción por receta</span><span class="grafico-nota">La receta líder en color; las demás, en gris.</span></figcaption>
+              <div class="grafico-lienzo" id="grafico-recetas" data-help="Qué parte de la producción del período fue de cada receta."></div>
+            </figure>
+            <figure class="grafico-tarjeta">
+              <figcaption><span class="grafico-nombre">Estado del inventario</span><span class="grafico-nota">Insumos por nivel frente a su mínimo.</span></figcaption>
+              <div class="grafico-lienzo" id="grafico-estado" data-help="Cuántos insumos están bien, en su mínimo, bajo el mínimo o agotados."></div>
+            </figure>
+            <figure class="grafico-tarjeta">
+              <figcaption><span class="grafico-nombre">Días de cobertura al ritmo actual</span><span class="grafico-nota" id="nota-dias">Stock ÷ consumo diario del período.</span></figcaption>
+              <div class="grafico-lienzo" id="grafico-dias" data-help="Cuántos días dura el stock de cada insumo si se sigue usando al mismo ritmo."></div>
+            </figure>
+          </div>
+        </section>
+
+        <!-- Cobertura: todos los insumos contra su mínimo, no solo los que ya están en alerta.
+             Solo aparece si el rol puede consultar existencias. -->
+        <section class="tarjeta bloque-panel bloque-ancho" id="panel-cobertura" data-help="Cada insumo comparado con su stock mínimo: la marca de la barra es el mínimo." aria-labelledby="titulo-cobertura" hidden>
+          <header class="bloque-cabecera">
+            <h2 id="titulo-cobertura">Cobertura del inventario</h2>
+            <a class="enlace" id="panel-ir-existencias" href="#/inventario">Ver existencias<svg class="icono" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+          </header>
+          <p class="cifra-panel"><span id="panel-cobertura-total">0</span> <span class="cifra-unidad" id="panel-cobertura-texto">insumos sobre su mínimo</span></p>
+          <ol class="cobertura" id="lista-cobertura"></ol>
+          <p class="nota-grafico" id="nota-cobertura">La marca de cada barra es el stock mínimo; la barra completa equivale al doble del mínimo.</p>
+        </section>
+
+        <section class="tarjeta bloque-panel bloque-ancho" id="panel-mermas" data-help="Mermas del período elegido arriba, por tipo y por insumo." aria-labelledby="titulo-panel-mermas" hidden>
+          <header class="bloque-cabecera">
+            <div>
+              <h2 id="titulo-panel-mermas">Mermas del período</h2>
+              <p class="tarjeta-texto" id="panel-mermas-periodo"></p>
+            </div>
+          </header>
           <p class="cifra-panel"><span id="panel-mermas-total">0</span> <span class="cifra-unidad" id="panel-mermas-texto">mermas</span></p>
+          <div class="grafico-mermas" id="grafico-mermas" hidden></div>
           <table class="tabla tabla-compacta" id="tabla-mermas-panel" hidden>
             <thead>
               <tr>
@@ -528,6 +640,7 @@
                 <th scope="col" class="num">Técnica</th>
                 <th scope="col" class="num">Factor humano</th>
                 <th scope="col" class="num">Total</th>
+                <th scope="col" class="col-medidor">Composición</th>
                 <th scope="col" class="num">Registros</th>
               </tr>
             </thead>
@@ -571,7 +684,7 @@
           <section class="por-comprar" aria-labelledby="titulo-por-comprar">
             <h2 class="titulo-seccion" id="titulo-por-comprar">Por comprar ahora</h2>
             <p class="ayuda-campo" id="nota-por-comprar"></p>
-            <table class="tabla tabla-compacta" id="tabla-por-comprar" hidden>
+            <table class="tabla tabla-compacta" id="tabla-por-comprar" data-help="Insumos que conviene pedir, con la cantidad sugerida. «Pedir» prepara la requisición." hidden>
               <thead>
                 <tr>
                   <th scope="col">Insumo</th>
@@ -589,7 +702,7 @@
 
           <section aria-labelledby="titulo-requisiciones">
             <h2 class="titulo-seccion" id="titulo-requisiciones">Requisiciones emitidas</h2>
-            <table class="tabla" id="tabla-requisiciones" hidden>
+            <table class="tabla" id="tabla-requisiciones" data-help="Órdenes de compra ya emitidas. Descárgalas en CSV o Excel." hidden>
               <thead>
                 <tr>
                   <th scope="col">Nº de orden</th>
@@ -607,8 +720,9 @@
           </section>
         </div>
 
-        <form class="tarjeta" id="form-requisicion" novalidate>
+        <form class="tarjeta panel-lateral" id="form-requisicion" data-help="Crea una orden de compra: por familia (todo lo que falta) o de un solo insumo. Se pide confirmación antes de emitir." novalidate>
           <h2>Nueva requisición</h2>
+          <div class="ficha" id="ficha-requisicion" aria-live="polite" hidden></div>
           <fieldset class="selector-tipo">
             <legend class="solo-lector">Tipo de requisición</legend>
             <label><input type="radio" name="tipo" value="FAMILIA" checked> Por familia</label>
@@ -641,7 +755,7 @@
             <select id="req-proveedor" name="proveedor_id" aria-describedby="error-req-proveedor_id"></select>
             <p class="error-campo" id="error-req-proveedor_id" hidden></p>
           </div>
-          <details class="nuevo-proveedor" id="nuevo-proveedor">
+          <details class="nuevo-proveedor" id="nuevo-proveedor" data-help="Agrega un proveedor que todavía no está en la lista.">
             <summary>Agregar proveedor</summary>
             <div class="nuevo-proveedor-campos">
               <label class="solo-lector" for="prov-nombre">Nombre del proveedor</label>
@@ -658,7 +772,7 @@
 
       <!-- Reportes (RF-11, RF-12). Las opciones las pone app.js: la página previa al login no las nombra. -->
       <section id="vista-reportes" aria-labelledby="titulo-vista" hidden>
-        <form class="tarjeta filtro-reporte" id="form-reporte" novalidate>
+        <form class="tarjeta filtro-reporte" id="form-reporte" data-help="Elige el reporte, el insumo si hace falta y el período; luego pulsa «Ver reporte»." novalidate>
           <div class="campo">
             <label for="reporte-tipo">Reporte</label>
             <select id="reporte-tipo" name="tipo"></select>
@@ -667,13 +781,11 @@
             <label for="reporte-insumo">Insumo</label>
             <select id="reporte-insumo" name="producto_id"></select>
           </div>
-          <div class="campo">
-            <label for="reporte-desde">Desde</label>
-            <input id="reporte-desde" name="desde" type="date" aria-describedby="error-reporte" required>
-          </div>
-          <div class="campo">
-            <label for="reporte-hasta">Hasta</label>
-            <input id="reporte-hasta" name="hasta" type="date" aria-describedby="error-reporte" required>
+          <div class="campo campo-periodo">
+            <label for="reporte-periodo-campo">Período</label>
+            <div class="calendario" data-calendario="rango" data-id="reporte-periodo-campo" data-desde="reporte-desde" data-hasta="reporte-hasta" data-describe="error-reporte"></div>
+            <input id="reporte-desde" name="desde" type="hidden">
+            <input id="reporte-hasta" name="hasta" type="hidden">
           </div>
           <button class="boton boton-auto" id="boton-reporte" type="submit">Ver reporte</button>
         </form>
@@ -686,8 +798,8 @@
               <p class="tarjeta-texto" id="reporte-periodo"></p>
             </div>
             <div class="reporte-descargas">
-              <a class="boton boton-auto boton-secundario" id="descargar-pdf" href="#" download>Descargar PDF</a>
-              <a class="boton boton-auto boton-secundario" id="descargar-xlsx" href="#" download>Descargar Excel</a>
+              <a class="boton boton-auto boton-secundario" id="descargar-pdf" data-help="Descarga el reporte en PDF, listo para imprimir." href="#" download>Descargar PDF</a>
+              <a class="boton boton-auto boton-secundario" id="descargar-xlsx" data-help="Descarga el reporte en Excel para trabajarlo en una hoja de cálculo." href="#" download>Descargar Excel</a>
             </div>
           </header>
           <dl class="totales" id="reporte-resumen"></dl>
@@ -722,8 +834,9 @@
   </div>
 
   <dialog class="dialogo" id="dialogo-insumo" aria-labelledby="dialogo-titulo">
-    <form id="form-insumo" novalidate>
+    <form id="form-insumo" data-help="Datos del insumo. El stock inicial se indica al crearlo; si lo cambias después, queda un ajuste en su historial." novalidate>
       <h2 id="dialogo-titulo">Nuevo insumo</h2>
+      <div class="ficha" id="ficha-insumo" hidden></div>
 
       <div class="campo">
         <label for="campo-nombre">Nombre</label>
@@ -735,10 +848,10 @@
         <div class="campo">
           <label for="campo-unidad">Unidad</label>
           <select id="campo-unidad" name="unidad" aria-describedby="error-unidad" required>
-            <option value="Libra">Libra</option>
-            <option value="Litro">Litro</option>
-            <option value="Kilogramo">Kilogramo</option>
-            <option value="Unidad">Unidad</option>
+            <option value="Libra" data-descripcion="Peso, para carnes, granos y verduras">Libra</option>
+            <option value="Litro" data-descripcion="Volumen, para aceites y líquidos">Litro</option>
+            <option value="Kilogramo" data-descripcion="Peso en sistema métrico">Kilogramo</option>
+            <option value="Unidad" data-descripcion="Piezas contadas una por una">Unidad</option>
           </select>
           <p class="error-campo" id="error-unidad" hidden></p>
         </div>
@@ -784,9 +897,9 @@
 
       <fieldset class="ingredientes">
         <legend>Ingredientes por porción</legend>
-        <ul class="ingredientes-lista" id="lista-ingredientes"></ul>
+        <ul class="ingredientes-lista" id="lista-ingredientes" data-help="Cada fila es un insumo con la cantidad que lleva una porción."></ul>
         <p class="error-campo" id="error-receta-ingredientes" hidden></p>
-        <button class="accion" id="agregar-ingrediente" type="button">Añadir ingrediente</button>
+        <button class="accion" id="agregar-ingrediente" data-help="Agrega otra fila de ingrediente a la receta." type="button">Añadir ingrediente</button>
       </fieldset>
 
       <p class="error" id="error-receta" role="alert" hidden></p>
@@ -798,16 +911,40 @@
     </form>
   </dialog>
 
-  <dialog class="dialogo" id="dialogo-confirmar" aria-labelledby="confirmar-titulo">
-    <form method="dialog">
-      <h2 id="confirmar-titulo"></h2>
-      <p id="confirmar-texto"></p>
-      <p class="error" id="error-confirmar" role="alert" hidden></p>
-      <div class="dialogo-acciones">
-        <button class="boton boton-auto boton-secundario" value="cancelar">Cancelar</button>
-        <button class="boton boton-auto boton-peligro" id="boton-confirmar" type="button">Eliminar</button>
-      </div>
-    </form>
+  <!-- Vista grande de una receta (botón Ver). Misma vista que la página #/recetas/<id>. -->
+  <dialog class="dialogo dialogo-receta-vista" id="dialogo-ver-receta" aria-labelledby="ver-receta-titulo">
+    <div class="receta-dialogo-barra">
+      <a class="enlace" id="ver-receta-pestana" data-help="Abre esta receta en otra pestaña a pantalla completa, sin menús." href="#/recetas" target="_blank" rel="noopener">Abrir en una nueva pestaña<svg class="icono" aria-hidden="true"><use href="#i-externo"/></svg></a>
+      <button class="aviso-cerrar receta-dialogo-cerrar" id="cerrar-ver-receta" type="button" aria-label="Cerrar"><svg class="icono" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+    </div>
+    <div id="ver-receta-cuerpo"></div>
   </dialog>
+
+  <!-- Confirmación de operaciones sensibles (componentes/avisos.js): nombra la acción y el registro. -->
+  <dialog class="dialogo dialogo-confirmar" id="dialogo-confirmar" aria-labelledby="confirmar-titulo" aria-describedby="confirmar-texto">
+    <div class="confirmar-cabecera">
+      <span class="confirmar-icono" id="confirmar-icono" aria-hidden="true"></span>
+      <h2 id="confirmar-titulo"></h2>
+    </div>
+    <p class="confirmar-texto" id="confirmar-texto"></p>
+    <dl class="confirmar-ficha" id="confirmar-ficha" hidden></dl>
+    <p class="confirmar-nota" id="confirmar-nota" hidden></p>
+    <label class="confirmar-verificacion" id="confirmar-verificacion" hidden>
+      <input type="checkbox" id="confirmar-casilla">
+      <span id="confirmar-verificacion-texto"></span>
+    </label>
+    <p class="error" id="error-confirmar" role="alert" hidden></p>
+    <div class="dialogo-acciones">
+      <button class="boton boton-auto boton-secundario" id="boton-cancelar-confirmar" data-help="No guarda nada: vuelves al formulario tal como estaba." type="button">Cancelar</button>
+      <button class="boton boton-auto" id="boton-confirmar" data-help="Guarda el cambio en la base de datos." type="button">Confirmar</button>
+    </div>
+  </dialog>
+
+  <!-- Avisos flotantes. Las dos regiones vivas leen el texto en voz alta; la pila es lo visible. -->
+  <!-- Modo ayuda (componentes/ayuda.js): la capa se crea solo al abrirla con este botón o con Ctrl + Q. -->
+  <button class="boton-ayuda" id="boton-ayuda" type="button" aria-expanded="false" aria-keyshortcuts="Control+Q" aria-label="Abrir el modo ayuda (Ctrl + Q)" title="Ayuda · Ctrl + Q">?</button>
+  <section class="avisos" id="avisos" aria-label="Notificaciones"></section>
+  <p class="solo-lector" id="anuncio-cortes" aria-live="polite"></p>
+  <p class="solo-lector" id="anuncio-urgente" aria-live="assertive"></p>
 </body>
 </html>

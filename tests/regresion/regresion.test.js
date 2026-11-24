@@ -11,16 +11,16 @@ const {
 const { erroresDeKardex, esperarKardexConsistente } = require('../helpers/kardex');
 const { binario, textoDePdf } = require('../helpers/archivos');
 
-const dirTemporal = configurarEntornoPrueba();
+configurarEntornoPrueba();
 
 const request = require('supertest');
 const createApp = require('../../src/app');
 const conexion = require('../../src/db/connection');
 const { USUARIOS_SEED } = require('../../src/db/seed');
 
-const idDe = (nombre) => conexion.db.prepare('SELECT id FROM productos WHERE nombre = ?').get(nombre).id;
-const stockDe = (nombre) =>
-  conexion.db.prepare('SELECT stock_actual FROM productos WHERE nombre = ?').get(nombre).stock_actual;
+const idDe = async (nombre) => (await conexion.una('SELECT id FROM productos WHERE nombre = $1', [nombre])).id;
+const stockDe = async (nombre) =>
+  (await conexion.una('SELECT stock_actual FROM productos WHERE nombre = $1', [nombre])).stock_actual;
 const seccion = (reporte, id) => reporte.secciones.find((s) => s.id === id);
 
 // TC-15 (Reglas de cálculo §4): 20 porciones de Arroz con pollo desde el seed.
@@ -35,14 +35,14 @@ const ESPERADO_TC15 = [
 describe('regresión acumulada: TC-01, TC-15, TC-22 y TC-30', () => {
   let app;
 
-  beforeEach(() => {
-    reiniciarDatos(conexion.db);
+  beforeEach(async () => {
+    await reiniciarDatos();
     app = createApp();
   });
 
-  afterEach(() => esperarKardexConsistente(conexion.db));
+  afterEach(async () => await esperarKardexConsistente());
 
-  afterAll(() => limpiarEntornoPrueba(conexion.db, dirTemporal));
+  afterAll(async () => await limpiarEntornoPrueba());
 
   describe('TC-01: login con credenciales válidas → acceso concedido', () => {
     test.each(USUARIOS_SEED)('$username entra como $rol y su sesión abre /api/auth/me', async ({ username, password, rol }) => {
@@ -70,26 +70,25 @@ describe('regresión acumulada: TC-01, TC-15, TC-22 y TC-30', () => {
         .post('/api/recetas')
         .send({
           nombre: 'Arroz con pollo',
-          ingredientes: ESPERADO_TC15.map(([insumo, porPorcion]) => ({ producto_id: idDe(insumo), cantidad_por_porcion: porPorcion })),
+          ingredientes: await Promise.all(
+            ESPERADO_TC15.map(async ([insumo, porPorcion]) => ({ producto_id: await idDe(insumo), cantidad_por_porcion: porPorcion }))
+          ),
         })
         .expect(201);
       const recetaId = receta.body.receta?.id ?? receta.body.id;
       produccion = (await cocina.post('/api/produccion').send({ receta_id: recetaId, porciones: 20 }).expect(201)).body;
     });
 
-    test('stocks finales 40 / 95 / 38 / 19.6 / 9.8 y ninguno en alerta', () => {
-      ESPERADO_TC15.forEach(([insumo, , , despues]) => expect(stockDe(insumo)).toBeCloseTo(despues, 4));
+    test('stocks finales 40 / 95 / 38 / 19.6 / 9.8 y ninguno en alerta', async () => {
+      // for…of y no forEach(async): forEach no espera, y las comprobaciones correrían después de la prueba.
+      for (const [insumo, , , despues] of ESPERADO_TC15) expect(await stockDe(insumo)).toBeCloseTo(despues, 4);
       expect(produccion.saldos.every((s) => !s.en_alerta)).toBe(true);
     });
 
-    test('5 movimientos PRODUCCION en el kardex, vinculados a la producción y con el saldo correcto', () => {
-      const movimientos = conexion.db
-        .prepare(
-          `SELECT p.nombre, k.cantidad, k.saldo_resultante FROM movimientos_inventario k
+    test('5 movimientos PRODUCCION en el kardex, vinculados a la producción y con el saldo correcto', async () => {
+      const movimientos = await conexion.todas(`SELECT p.nombre, k.cantidad, k.saldo_resultante FROM movimientos_inventario k
            JOIN productos p ON p.id = k.producto_id
-           WHERE k.tipo = 'PRODUCCION' AND k.referencia_tipo = 'PRODUCCION' AND k.referencia_id = ?`
-        )
-        .all(produccion.produccion.id);
+           WHERE k.tipo = 'PRODUCCION' AND k.referencia_tipo = 'PRODUCCION' AND k.referencia_id = $1`, [produccion.produccion.id]);
 
       expect(movimientos).toHaveLength(5);
       ESPERADO_TC15.forEach(([insumo, , descuento, despues]) => {
@@ -117,7 +116,7 @@ describe('regresión acumulada: TC-01, TC-15, TC-22 y TC-30', () => {
         });
       });
 
-      const kardexPollo = await ver(`kardex?producto_id=${idDe('Pollo')}`);
+      const kardexPollo = await ver(`kardex?producto_id=${await idDe('Pollo')}`);
       expect(seccion(kardexPollo, 'movimientos').filas.find((f) => f.movimiento === 'Producción')).toMatchObject({ salida: 10, saldo: 40 });
 
       const inventario = await ver('inventario');
@@ -126,7 +125,7 @@ describe('regresión acumulada: TC-01, TC-15, TC-22 y TC-30', () => {
 
     test('TC-22: el kardex de Pollo se descarga en PDF legible, con la producción y su saldo', async () => {
       const admin = await iniciarSesionComo(app, 'admin');
-      const pdf = await admin.get(`/api/reportes/kardex?producto_id=${idDe('Pollo')}&formato=pdf`).buffer(true).parse(binario);
+      const pdf = await admin.get(`/api/reportes/kardex?producto_id=${await idDe('Pollo')}&formato=pdf`).buffer(true).parse(binario);
       expect(pdf.status).toBe(200);
       expect(pdf.headers['content-type']).toBe('application/pdf');
       const texto = textoDePdf(pdf.body);
@@ -143,25 +142,26 @@ describe('regresión acumulada: TC-01, TC-15, TC-22 y TC-30', () => {
     });
 
     test('una merma después de la producción sigue cuadrando el kardex (TC-15 + TC-19)', async () => {
-      await cocina.post('/api/mermas').send({ producto_id: idDe('Tomate'), tipo: 'TECNICA', cantidad: 1.5, motivo: 'Cáscaras' }).expect(201);
-      expect(stockDe('Tomate')).toBeCloseTo(36.5, 4);
+      await cocina.post('/api/mermas').send({ producto_id: await idDe('Tomate'), tipo: 'TECNICA', cantidad: 1.5, motivo: 'Cáscaras' }).expect(201);
+      expect(await stockDe('Tomate')).toBeCloseTo(36.5, 4);
     });
   });
 
   // La regla que se revisa después de cada prueba tiene que detectar de verdad una violación.
   describe('la regla del kardex detecta inconsistencias', () => {
-    test('stock modificado sin movimiento', () => {
-      conexion.db.prepare("UPDATE productos SET stock_actual = 45 WHERE nombre = 'Pollo'").run();
-      expect(erroresDeKardex(conexion.db)).toEqual([expect.stringContaining('Pollo: stock_actual 45')]);
-      conexion.db.prepare("UPDATE productos SET stock_actual = 50 WHERE nombre = 'Pollo'").run();
+    test('stock modificado sin movimiento', async () => {
+      await conexion.consulta("UPDATE productos SET stock_actual = 45 WHERE nombre = 'Pollo'");
+      expect(await erroresDeKardex()).toEqual([expect.stringContaining('Pollo: stock_actual 45')]);
+      await conexion.consulta("UPDATE productos SET stock_actual = 50 WHERE nombre = 'Pollo'");
     });
 
-    test('merma registrada sin su movimiento MERMA', () => {
-      const { lastInsertRowid } = conexion.db
-        .prepare("INSERT INTO mermas (producto_id, tipo, cantidad, motivo) VALUES (?, 'TECNICA', 1, 'Sin kardex')")
-        .run(idDe('Tomate'));
-      expect(erroresDeKardex(conexion.db)).toEqual([expect.stringContaining(`merma ${lastInsertRowid}`)]);
-      conexion.db.prepare('DELETE FROM mermas WHERE id = ?').run(lastInsertRowid);
+    test('merma registrada sin su movimiento MERMA', async () => {
+      const { id } = await conexion.una(
+        "INSERT INTO mermas (producto_id, tipo, cantidad, motivo) VALUES ($1, 'TECNICA', 1, 'Sin kardex') RETURNING id",
+        [await idDe('Tomate')]
+      );
+      expect(await erroresDeKardex()).toEqual([expect.stringContaining(`merma ${id}`)]);
+      await conexion.consulta('DELETE FROM mermas WHERE id = $1', [id]);
     });
   });
 });

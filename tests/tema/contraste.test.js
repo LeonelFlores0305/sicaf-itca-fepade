@@ -62,6 +62,31 @@ const PARES = [
   ['--focus', '--ground', NO_TEXTO],
   ['--focus', '--raised', NO_TEXTO],
   ['--accent', '--ground', 2],
+  // Avisos flotantes, confirmaciones y calendario.
+  ['--info-ink', '--info-bg', AA],
+  ['--text', '--elevated', AAA],
+  ['--muted', '--elevated', AA],
+  ['--text', '--accent-soft', AAA],
+  ['--on-primary', '--pill-negative-ink', AA],
+  ['--on-primary', '--pill-warning-ink', AA],
+  ['--muted', '--pill-warning-bg', AA],
+  // Gráficos y medidores: marcas que no son texto (WCAG 1.4.11).
+  ['--chart-1', '--surface', NO_TEXTO],
+  ['--pill-negative-ink', '--chart-track', NO_TEXTO],
+  ['--pill-warning-ink', '--chart-track', NO_TEXTO],
+  ['--text', '--chart-track', NO_TEXTO],
+  ['--pill-warning-ink', '--raised', AA],
+  ['--chart-2', '--surface', NO_TEXTO],
+  ['--chart-agotado', '--surface', NO_TEXTO],
+  // Stock suficiente: la barra verde se distingue de su pista y del fondo.
+  ['--stock-ok', '--chart-track', NO_TEXTO],
+  ['--stock-ok', '--surface', NO_TEXTO],
+  // Iconos de categoría: el trazo se lee sobre la superficie (su tinte es aún más claro/oscuro).
+  ...['lacteos', 'carnes', 'verduras', 'granos', 'bebidas', 'condimentos', 'despensa', 'otros'].flatMap((c) => [
+    [`--cat-${c}`, '--surface', NO_TEXTO],
+    [`--cat-${c}`, '--elevated', NO_TEXTO],
+    [`--cat-${c}`, '--raised', NO_TEXTO],
+  ]),
 ];
 
 describe.each(Object.keys(TEMAS))('contraste del tema %s', (nombre) => {

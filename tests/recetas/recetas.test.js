@@ -6,27 +6,27 @@ const {
 } = require('../helpers/bdPrueba');
 const { esperarKardexConsistente } = require('../helpers/kardex');
 
-const dirTemporal = configurarEntornoPrueba();
+configurarEntornoPrueba();
 
 const request = require('supertest');
 const createApp = require('../../src/app');
 const conexion = require('../../src/db/connection');
 
 const RUTA = '/api/recetas';
-const idDe = (nombre) => conexion.db.prepare('SELECT id FROM productos WHERE nombre = ?').get(nombre).id;
-const idReceta = (nombre) => conexion.db.prepare('SELECT id FROM recetas WHERE nombre = ?').get(nombre).id;
-const stocks = () => conexion.db.prepare('SELECT nombre, stock_actual FROM productos ORDER BY id').all();
+const idDe = async (nombre) => (await conexion.una('SELECT id FROM productos WHERE nombre = $1', [nombre])).id;
+const idReceta = async (nombre) => (await conexion.una('SELECT id FROM recetas WHERE nombre = $1', [nombre])).id;
+const stocks = async () => await conexion.todas('SELECT nombre, stock_actual FROM productos ORDER BY id');
 const camposConError = (respuesta) => respuesta.body.error.details.map((d) => d.campo);
 
 // Reglas de cálculo §1: "Arroz con pollo", cantidades por porción.
-const arrozConPollo = () => ({
+const arrozConPollo = async () => ({
   nombre: 'Arroz con pollo',
   ingredientes: [
-    { producto_id: idDe('Pollo'), cantidad_por_porcion: 0.5 },
-    { producto_id: idDe('Arroz'), cantidad_por_porcion: 0.25 },
-    { producto_id: idDe('Tomate'), cantidad_por_porcion: 0.1 },
-    { producto_id: idDe('Aceite'), cantidad_por_porcion: 0.02 },
-    { producto_id: idDe('Sal'), cantidad_por_porcion: 0.01 },
+    { producto_id: await idDe('Pollo'), cantidad_por_porcion: 0.5 },
+    { producto_id: await idDe('Arroz'), cantidad_por_porcion: 0.25 },
+    { producto_id: await idDe('Tomate'), cantidad_por_porcion: 0.1 },
+    { producto_id: await idDe('Aceite'), cantidad_por_porcion: 0.02 },
+    { producto_id: await idDe('Sal'), cantidad_por_porcion: 0.01 },
   ],
 });
 
@@ -35,16 +35,16 @@ describe('recetas (RF-06)', () => {
   let cocina;
 
   beforeEach(async () => {
-    reiniciarDatos(conexion.db);
+    await reiniciarDatos();
     app = createApp();
     cocina = await iniciarSesionComo(app, 'cocina');
   });
 
-  afterAll(() => limpiarEntornoPrueba(conexion.db, dirTemporal));
+  afterAll(async () => await limpiarEntornoPrueba());
 
   describe('TC-14: crear "Arroz con pollo" con 5 ingredientes', () => {
     test('se guarda con sus 5 ingredientes y cantidades por porción', async () => {
-      const respuesta = await cocina.post(RUTA).send(arrozConPollo());
+      const respuesta = await cocina.post(RUTA).send(await arrozConPollo());
 
       expect(respuesta.status).toBe(201);
       expect(respuesta.headers.location).toBe(`${RUTA}/${respuesta.body.receta.id}`);
@@ -70,16 +70,16 @@ describe('recetas (RF-06)', () => {
     });
 
     test('crear una receta no mueve inventario', async () => {
-      const antes = stocks();
-      await cocina.post(RUTA).send(arrozConPollo()).expect(201);
-      expect(stocks()).toEqual(antes);
-      esperarKardexConsistente(conexion.db);
+      const antes = await stocks();
+      await cocina.post(RUTA).send(await arrozConPollo()).expect(201);
+      expect(await stocks()).toEqual(antes);
+      await esperarKardexConsistente();
     });
   });
 
   describe('seed', () => {
     test('trae Ensalada con tomate 0.15 y sal 0.05', async () => {
-      const { body } = await cocina.get(`${RUTA}/${idReceta('Ensalada')}`).expect(200);
+      const { body } = await cocina.get(`${RUTA}/${await idReceta('Ensalada')}`).expect(200);
       expect(body.receta.ingredientes.map((i) => [i.insumo, i.cantidad_por_porcion])).toEqual([
         ['Tomate', 0.15],
         ['Sal', 0.05],
@@ -89,8 +89,8 @@ describe('recetas (RF-06)', () => {
 
   describe('validación', () => {
     test('rechaza un insumo repetido', async () => {
-      const receta = arrozConPollo();
-      receta.ingredientes.push({ producto_id: idDe('Pollo'), cantidad_por_porcion: 1 });
+      const receta = await arrozConPollo();
+      receta.ingredientes.push({ producto_id: await idDe('Pollo'), cantidad_por_porcion: 1 });
 
       const respuesta = await cocina.post(RUTA).send(receta);
       expect(respuesta.status).toBe(422);
@@ -106,15 +106,15 @@ describe('recetas (RF-06)', () => {
       ['producto_id inválido', { ingredientes: [{ producto_id: 'Pollo', cantidad_por_porcion: 1 }] }, 'ingredientes.0.producto_id'],
       ['campo extra', { activa: 0 }, ''],
     ])('%s → 422', async (caso, cambios, campo) => {
-      const respuesta = await cocina.post(RUTA).send({ ...arrozConPollo(), ...cambios });
+      const respuesta = await cocina.post(RUTA).send({ ...await arrozConPollo(), ...cambios });
       expect(respuesta.status).toBe(422);
       expect(camposConError(respuesta)).toContain(campo);
-      expect(conexion.db.prepare('SELECT COUNT(*) AS n FROM recetas').get().n).toBe(1);
+      expect((await conexion.una('SELECT COUNT(*) AS n FROM recetas')).n).toBe(1);
     });
 
     test('rechaza un insumo inexistente o eliminado', async () => {
-      await iniciarSesionComo(app, 'admin').then((admin) => admin.delete(`/api/productos/${idDe('Sal')}`).expect(204));
-      const receta = arrozConPollo();
+      await iniciarSesionComo(app, 'admin').then(async (admin) => admin.delete(`/api/productos/${await idDe('Sal')}`).expect(204));
+      const receta = await arrozConPollo();
       receta.ingredientes[0].producto_id = 9999;
 
       const respuesta = await cocina.post(RUTA).send(receta);
@@ -123,13 +123,13 @@ describe('recetas (RF-06)', () => {
     });
 
     test.each(['Ensalada', 'ENSALADA', '  ensalada '])('nombre duplicado "%s" → 409', async (nombre) => {
-      const respuesta = await cocina.post(RUTA).send({ ...arrozConPollo(), nombre });
+      const respuesta = await cocina.post(RUTA).send({ ...await arrozConPollo(), nombre });
       expect(respuesta.status).toBe(409);
       expect(camposConError(respuesta)).toEqual(['nombre']);
     });
 
     test('redondea la cantidad por porción a 4 decimales', async () => {
-      const receta = { nombre: 'Prueba', ingredientes: [{ producto_id: idDe('Sal'), cantidad_por_porcion: 0.123456 }] };
+      const receta = { nombre: 'Prueba', ingredientes: [{ producto_id: await idDe('Sal'), cantidad_por_porcion: 0.123456 }] };
       const { body } = await cocina.post(RUTA).send(receta).expect(201);
       expect(body.receta.ingredientes[0].cantidad_por_porcion).toBe(0.1235);
     });
@@ -137,28 +137,28 @@ describe('recetas (RF-06)', () => {
 
   describe('editar y eliminar', () => {
     test('PUT reemplaza nombre e ingredientes', async () => {
-      const id = idReceta('Ensalada');
+      const id = await idReceta('Ensalada');
       const { body } = await cocina
         .put(`${RUTA}/${id}`)
-        .send({ nombre: 'Ensalada fresca', ingredientes: [{ producto_id: idDe('Tomate'), cantidad_por_porcion: 0.2 }] })
+        .send({ nombre: 'Ensalada fresca', ingredientes: [{ producto_id: await idDe('Tomate'), cantidad_por_porcion: 0.2 }] })
         .expect(200);
 
       expect(body.receta).toMatchObject({ id, nombre: 'Ensalada fresca' });
       expect(body.receta.ingredientes).toEqual([
-        { producto_id: idDe('Tomate'), insumo: 'Tomate', unidad: 'Libra', cantidad_por_porcion: 0.2 },
+        { producto_id: await idDe('Tomate'), insumo: 'Tomate', unidad: 'Libra', cantidad_por_porcion: 0.2 },
       ]);
     });
 
     test('PUT puede conservar su propio nombre', async () => {
-      const id = idReceta('Ensalada');
+      const id = await idReceta('Ensalada');
       await cocina
         .put(`${RUTA}/${id}`)
-        .send({ nombre: 'Ensalada', ingredientes: [{ producto_id: idDe('Tomate'), cantidad_por_porcion: 0.2 }] })
+        .send({ nombre: 'Ensalada', ingredientes: [{ producto_id: await idDe('Tomate'), cantidad_por_porcion: 0.2 }] })
         .expect(200);
     });
 
     test('un PUT inválido no deja la receta a medias', async () => {
-      const id = idReceta('Ensalada');
+      const id = await idReceta('Ensalada');
       const respuesta = await cocina
         .put(`${RUTA}/${id}`)
         .send({ nombre: 'Otra', ingredientes: [{ producto_id: 9999, cantidad_por_porcion: 1 }] });
@@ -170,17 +170,17 @@ describe('recetas (RF-06)', () => {
     });
 
     test('DELETE es lógico: desaparece del listado y deja de consultarse', async () => {
-      const id = idReceta('Ensalada');
+      const id = await idReceta('Ensalada');
       await cocina.delete(`${RUTA}/${id}`).expect(204);
 
       expect((await cocina.get(RUTA)).body.total).toBe(0);
       expect((await cocina.get(`${RUTA}/${id}`)).status).toBe(404);
       expect((await cocina.delete(`${RUTA}/${id}`)).status).toBe(404);
-      expect(conexion.db.prepare('SELECT activa FROM recetas WHERE id = ?').get(id).activa).toBe(0);
+      expect((await conexion.una('SELECT activa FROM recetas WHERE id = $1', [id])).activa).toBe(false);
     });
 
     test.each(['get', 'put', 'delete'])('%s de una receta inexistente → 404', async (metodo) => {
-      const respuesta = await cocina[metodo](`${RUTA}/9999`).send(arrozConPollo());
+      const respuesta = await cocina[metodo](`${RUTA}/9999`).send(await arrozConPollo());
       expect(respuesta.status).toBe(404);
     });
 
@@ -192,11 +192,11 @@ describe('recetas (RF-06)', () => {
   describe('permisos del módulo (RF-02: recetas)', () => {
     const OPERACIONES = {
       listar: (a) => a.get(RUTA),
-      consultar: (a) => a.get(`${RUTA}/${idReceta('Ensalada')}`),
-      crear: (a) => a.post(RUTA).send(arrozConPollo()),
-      editar: (a) =>
-        a.put(`${RUTA}/${idReceta('Ensalada')}`).send({ ...arrozConPollo(), nombre: 'Ensalada' }),
-      eliminar: (a) => a.delete(`${RUTA}/${idReceta('Ensalada')}`),
+      consultar: async (a) => a.get(`${RUTA}/${await idReceta('Ensalada')}`),
+      crear: async (a) => a.post(RUTA).send(await arrozConPollo()),
+      editar: async (a) =>
+        a.put(`${RUTA}/${await idReceta('Ensalada')}`).send({ ...await arrozConPollo(), nombre: 'Ensalada' }),
+      eliminar: async (a) => a.delete(`${RUTA}/${await idReceta('Ensalada')}`),
     };
 
     test.each([

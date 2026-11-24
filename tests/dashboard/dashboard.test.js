@@ -6,41 +6,41 @@ const {
 } = require('../helpers/bdPrueba');
 const { esperarKardexConsistente } = require('../helpers/kardex');
 
-const dirTemporal = configurarEntornoPrueba();
+configurarEntornoPrueba();
 
 const request = require('supertest');
 const createApp = require('../../src/app');
 const conexion = require('../../src/db/connection');
-const { diaLocal, inicioDeMesLocal } = require('../../src/utils/fechas');
+const { diaLocal, inicioDeMesLocal, sumarDias, horaLocal } = require('../../src/utils/fechas');
 
 const RUTA = '/api/dashboard';
-const idDe = (nombre) => conexion.db.prepare('SELECT id FROM productos WHERE nombre = ?').get(nombre).id;
-const idEnsalada = () => conexion.db.prepare("SELECT id FROM recetas WHERE nombre = 'Ensalada'").get().id;
+const idDe = async (nombre) => (await conexion.una('SELECT id FROM productos WHERE nombre = $1', [nombre])).id;
+const idEnsalada = async () => (await conexion.una("SELECT id FROM recetas WHERE nombre = 'Ensalada'")).id;
 
 describe('panel (RF-14)', () => {
   let app;
   let admin;
 
   const panel = async (agente = admin, consulta = '') => (await agente.get(`${RUTA}${consulta}`).expect(200)).body.panel;
-  const salida = (insumo, cantidad) => admin.post('/api/inventario/salidas').send({ producto_id: idDe(insumo), cantidad }).expect(201);
-  const merma = (agente, insumo, tipo, cantidad, motivo) =>
-    agente.post('/api/mermas').send({ producto_id: idDe(insumo), tipo, cantidad, motivo }).expect(201);
+  const salida = async (insumo, cantidad) => admin.post('/api/inventario/salidas').send({ producto_id: await idDe(insumo), cantidad }).expect(201);
+  const merma = async (agente, insumo, tipo, cantidad, motivo) =>
+    agente.post('/api/mermas').send({ producto_id: await idDe(insumo), tipo, cantidad, motivo }).expect(201);
 
   beforeEach(async () => {
-    reiniciarDatos(conexion.db);
+    await reiniciarDatos();
     app = createApp();
     admin = await iniciarSesionComo(app, 'admin');
   });
 
-  afterEach(() => esperarKardexConsistente(conexion.db));
+  afterEach(async () => await esperarKardexConsistente());
 
-  afterAll(() => limpiarEntornoPrueba(conexion.db, dirTemporal));
+  afterAll(async () => await limpiarEntornoPrueba());
 
   describe('TC-30: producción del día', () => {
     test('muestra las producciones de hoy con sus porciones', async () => {
       const cocina = await iniciarSesionComo(app, 'cocina');
-      await cocina.post('/api/produccion').send({ receta_id: idEnsalada(), porciones: 10 }).expect(201);
-      await cocina.post('/api/produccion').send({ receta_id: idEnsalada(), porciones: 4 }).expect(201);
+      await cocina.post('/api/produccion').send({ receta_id: await idEnsalada(), porciones: 10 }).expect(201);
+      await cocina.post('/api/produccion').send({ receta_id: await idEnsalada(), porciones: 4 }).expect(201);
 
       const { produccion, fecha } = await panel();
       expect(fecha).toBe(diaLocal());
@@ -52,13 +52,13 @@ describe('panel (RF-14)', () => {
     });
 
     test('no cuenta producciones de otros días', async () => {
-      const { body } = await admin.post('/api/produccion').send({ receta_id: idEnsalada(), porciones: 10 }).expect(201);
-      conexion.db.prepare("UPDATE producciones SET fecha = '2020-01-01 15:00:00' WHERE id = ?").run(body.produccion.id);
+      const { body } = await admin.post('/api/produccion').send({ receta_id: await idEnsalada(), porciones: 10 }).expect(201);
+      await conexion.consulta("UPDATE producciones SET fecha = '2020-01-01 15:00:00' WHERE id = $1", [body.produccion.id]);
       expect((await panel()).produccion).toMatchObject({ total: 0, total_porciones: 0, producciones: [] });
     });
 
     test('coincide con el historial de producción del día', async () => {
-      await admin.post('/api/produccion').send({ receta_id: idEnsalada(), porciones: 10 }).expect(201);
+      await admin.post('/api/produccion').send({ receta_id: await idEnsalada(), porciones: 10 }).expect(201);
       const historial = (await admin.get('/api/produccion').expect(200)).body;
       expect((await panel()).produccion).toEqual(historial);
     });
@@ -86,7 +86,7 @@ describe('panel (RF-14)', () => {
     test('un insumo sale de la lista cuando una entrada lo sube del mínimo', async () => {
       await salida('Pollo', 40);
       expect((await panel()).stock_critico.total).toBe(1);
-      await admin.post('/api/inventario/entradas').send({ producto_id: idDe('Pollo'), cantidad: 6 }).expect(201);
+      await admin.post('/api/inventario/entradas').send({ producto_id: await idDe('Pollo'), cantidad: 6 }).expect(201);
       expect((await panel()).stock_critico).toEqual({ insumos: [], total: 0 });
     });
 
@@ -108,14 +108,14 @@ describe('panel (RF-14)', () => {
         expect.objectContaining({ insumo: 'Aceite', tecnica: 0, factor_humano: 0.5, total: 0.5, registros: 1 }),
         expect.objectContaining({ insumo: 'Tomate', tecnica: 1.5, factor_humano: 0.25, total: 1.75, registros: 2 }),
       ]);
-      const enBd = conexion.db.prepare('SELECT ROUND(SUM(cantidad), 4) AS t FROM mermas').get().t;
+      const enBd = (await conexion.una('SELECT ROUND(SUM(cantidad)::numeric, 4)::float8 AS t FROM mermas')).t;
       expect(mermas.por_insumo.reduce((s, f) => s + f.total, 0)).toBeCloseTo(enBd, 4);
     });
 
     test('el filtro desde–hasta cambia el período', async () => {
       await merma(admin, 'Tomate', 'TECNICA', 1, 'Recortes');
-      conexion.db.prepare("UPDATE mermas SET fecha = '2026-10-15 15:00:00'").run();
-      conexion.db.prepare("UPDATE movimientos_inventario SET fecha = '2026-10-15 15:00:00' WHERE tipo = 'MERMA'").run();
+      await conexion.consulta("UPDATE mermas SET fecha = '2026-10-15 15:00:00'");
+      await conexion.consulta("UPDATE movimientos_inventario SET fecha = '2026-10-15 15:00:00' WHERE tipo = 'MERMA'");
 
       expect((await panel(admin, '?desde=2026-10-01&hasta=2026-10-31')).mermas).toMatchObject({ registros: 1 });
       expect((await panel(admin, '?desde=2026-10-16&hasta=2026-10-31')).mermas).toMatchObject({ registros: 0 });
@@ -143,18 +143,107 @@ describe('panel (RF-14)', () => {
     });
   });
 
+  describe('tendencias de 14 días (gráficos del panel)', () => {
+    const hoy = (t) => t.serie.at(-1);
+
+    test('14 días que terminan hoy; el saldo inicial del seed no cuenta como operación', async () => {
+      const { tendencias: t } = await panel();
+      expect(t).toMatchObject({ periodo: '14d', dias: 14, granularidad: 'dia' });
+      expect(t.serie).toHaveLength(14);
+      expect(t.hasta).toBe(diaLocal());
+      expect(hoy(t).fecha).toBe(diaLocal());
+      expect(t.serie.every((d) => d.entradas === 0 && d.salidas === 0 && d.porciones === 0 && d.mermas === 0)).toBe(true);
+      // Sin consumo no hay ritmo: null, no infinito ni cero.
+      expect(t.cobertura.every((c) => c.dias_cobertura === null && c.consumo_diario === 0)).toBe(true);
+      expect(t.por_receta).toEqual([]);
+    });
+
+    test('una salida cuenta en hoy y fija los días de cobertura al ritmo de la ventana', async () => {
+      await salida('Pollo', 14); // 50 → 36; consumo 14 / 14 días = 1 lb diaria
+      await admin.post('/api/inventario/entradas').send({ producto_id: await idDe('Arroz'), cantidad: 5 }).expect(201);
+      const { tendencias: t } = await panel();
+      expect(hoy(t)).toMatchObject({ entradas: 1, salidas: 1 });
+      const pollo = t.cobertura.find((c) => c.nombre === 'Pollo');
+      expect(pollo.consumo_diario).toBeCloseTo(1);
+      expect(pollo.dias_cobertura).toBeCloseTo(36);
+      // Lo que se acaba primero va arriba; lo que no se consume, al final.
+      expect(t.cobertura[0].nombre).toBe('Pollo');
+      expect(t.cobertura.at(-1).dias_cobertura).toBeNull();
+    });
+
+    test('la producción suma porciones al día y a su receta, y cada ingrediente descontado es una salida', async () => {
+      await admin.post('/api/produccion').send({ receta_id: await idEnsalada(), porciones: 10 }).expect(201);
+      const { tendencias: t } = await panel();
+      const ingredientes = (await conexion.una('SELECT COUNT(*) AS n FROM receta_ingredientes WHERE receta_id = $1', [await idEnsalada()])).n;
+      expect(hoy(t)).toMatchObject({ porciones: 10, salidas: ingredientes });
+      expect(t.por_receta).toEqual([{ receta_id: await idEnsalada(), receta: 'Ensalada', porciones: 10, producciones: 1 }]);
+    });
+
+    test('las mermas cuentan por día', async () => {
+      await merma(admin, 'Tomate', 'TECNICA', 1, 'Cáscaras');
+      await merma(admin, 'Tomate', 'FACTOR_HUMANO', 0.5, 'Se cayó');
+      const { tendencias: t } = await panel();
+      expect(hoy(t).mermas).toBe(2);
+    });
+  });
+
+  describe('filtro de período del panel', () => {
+    test.each([
+      ['14d', 14],
+      ['1m', 30],
+      ['2m', 60],
+      ['3m', 90],
+    ])('%s: %d días que terminan hoy, un punto por día; las mermas usan el mismo rango', async (periodo, dias) => {
+      const datos = await panel(admin, `?periodo=${periodo}`);
+      const desde = sumarDias(diaLocal(), -(dias - 1));
+      expect(datos.periodo).toBe(periodo);
+      expect(datos.tendencias).toMatchObject({ periodo, dias, desde, hasta: diaLocal(), granularidad: 'dia' });
+      expect(datos.tendencias.serie).toHaveLength(dias);
+      expect(datos.tendencias.serie[0].fecha).toBe(desde);
+      expect(datos.mermas).toMatchObject({ desde, hasta: diaLocal() });
+    });
+
+    test('hoy: 24 horas; una salida cuenta en la hora en curso y el ritmo es el del día', async () => {
+      await salida('Pollo', 5); // 50 → 45; 5 lb en 1 día = 5 diarias → 9 días
+      await merma(admin, 'Tomate', 'TECNICA', 1, 'Cáscaras');
+      const { tendencias: t, mermas } = await panel(admin, '?periodo=hoy');
+      expect(t).toMatchObject({ periodo: 'hoy', dias: 1, desde: diaLocal(), hasta: diaLocal(), granularidad: 'hora' });
+      expect(t.serie).toHaveLength(24);
+      const ahora = t.serie[horaLocal()];
+      expect(ahora).toMatchObject({ hora: horaLocal(), salidas: 2, mermas: 1 });
+      expect(t.serie.reduce((s, h) => s + h.salidas, 0)).toBe(2);
+      expect(t.cobertura.find((c) => c.nombre === 'Pollo')).toMatchObject({ consumo_diario: 5, dias_cobertura: 9 });
+      expect(mermas).toMatchObject({ desde: diaLocal(), hasta: diaLocal(), registros: 1 });
+    });
+
+    test('un movimiento de hace 20 días entra en "último mes" pero no en "14 días"', async () => {
+      await salida('Pollo', 3);
+      const haceVeinte = `${sumarDias(diaLocal(), -20)} 18:00:00`;
+      await conexion.consulta("UPDATE movimientos_inventario SET fecha = $1 WHERE tipo = 'SALIDA'", [haceVeinte]);
+      const suma = (t) => t.serie.reduce((s, d) => s + d.salidas, 0);
+      expect(suma((await panel(admin, '?periodo=14d')).tendencias)).toBe(0);
+      expect(suma((await panel(admin, '?periodo=1m')).tendencias)).toBe(1);
+    });
+
+    test('un período desconocido → 422', async () => {
+      const respuesta = await admin.get(`${RUTA}?periodo=semana`);
+      expect(respuesta.status).toBe(422);
+      expect(respuesta.body.error.details.map((d) => d.campo)).toEqual(['periodo']);
+    });
+  });
+
   describe('contenido según rol (RF-02: dashboard parcial)', () => {
     test.each([
-      ['admin', false, ['produccion', 'stock_critico', 'mermas']],
-      ['bodega', false, ['produccion', 'stock_critico', 'mermas']],
-      ['cocina', true, ['produccion', 'stock_critico']],
+      ['admin', false, ['produccion', 'stock_critico', 'mermas', 'tendencias']],
+      ['bodega', false, ['produccion', 'stock_critico', 'mermas', 'tendencias']],
+      ['cocina', true, ['produccion', 'stock_critico', 'tendencias']],
       ['caja', true, ['produccion']],
     ])('%s (parcial: %s) recibe solo %j', async (username, parcial, secciones) => {
       const datos = await panel(await iniciarSesionComo(app, username));
       expect(datos.parcial).toBe(parcial);
       expect(datos.secciones).toEqual(secciones);
       // Lo que no ve no sale del servidor: ni siquiera la clave.
-      ['produccion', 'stock_critico', 'mermas'].forEach((s) => expect(s in datos).toBe(secciones.includes(s)));
+      ['produccion', 'stock_critico', 'mermas', 'tendencias'].forEach((s) => expect(s in datos).toBe(secciones.includes(s)));
     });
 
     test('sin sesión → 401', async () => {
@@ -162,9 +251,9 @@ describe('panel (RF-14)', () => {
     });
 
     test('el panel solo lee: no cambia stocks ni movimientos', async () => {
-      const antes = conexion.db.prepare('SELECT (SELECT COUNT(*) FROM movimientos_inventario) AS m, (SELECT SUM(stock_actual) FROM productos) AS s').get();
+      const antes = await conexion.una('SELECT (SELECT COUNT(*) FROM movimientos_inventario) AS m, (SELECT SUM(stock_actual) FROM productos) AS s');
       for (const u of ['admin', 'bodega', 'cocina', 'caja']) await panel(await iniciarSesionComo(app, u));
-      expect(conexion.db.prepare('SELECT (SELECT COUNT(*) FROM movimientos_inventario) AS m, (SELECT SUM(stock_actual) FROM productos) AS s').get()).toEqual(antes);
+      expect(await conexion.una('SELECT (SELECT COUNT(*) FROM movimientos_inventario) AS m, (SELECT SUM(stock_actual) FROM productos) AS s')).toEqual(antes);
     });
   });
 });

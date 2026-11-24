@@ -1,6 +1,6 @@
 const { configurarEntornoPrueba, reiniciarDatos, limpiarEntornoPrueba } = require('../helpers/bdPrueba');
 
-const dirTemporal = configurarEntornoPrueba();
+configurarEntornoPrueba();
 
 const request = require('supertest');
 const createApp = require('../../src/app');
@@ -11,16 +11,16 @@ const { USUARIOS_SEED } = require('../../src/db/seed');
 describe('pantalla pública de inicio de sesión', () => {
   let app;
 
-  beforeEach(() => {
-    reiniciarDatos(conexion.db);
+  beforeEach(async () => {
+    await reiniciarDatos();
     app = createApp();
   });
 
-  afterAll(() => limpiarEntornoPrueba(conexion.db, dirTemporal));
+  afterAll(async () => await limpiarEntornoPrueba());
 
   test('no contiene insumos ni cantidades de la base de datos', async () => {
     const { text } = await request(app).get('/');
-    const nombres = conexion.db.prepare('SELECT nombre FROM productos').all().map(({ nombre }) => nombre);
+    const nombres = (await conexion.todas('SELECT nombre FROM productos')).map(({ nombre }) => nombre);
 
     expect(nombres.length).toBeGreaterThan(0);
     nombres.forEach((nombre) => {

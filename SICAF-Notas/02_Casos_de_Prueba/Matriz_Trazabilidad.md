@@ -12,16 +12,16 @@ Relacionado: [[Requerimientos_Funcionales]] · [[Reglas_de_Calculo]] · [[Plan_S
 
 _Módulos: Login, Roles, CRUD de Productos · Entregable: `Evidencias_Semana1.pdf`, 0 defectos críticos abiertos_
 
-|TC|Caso de prueba|Tipo|RF|Estado|
-|---|---|---|---|---|
-|TC-01|Login con credenciales válidas → acceso concedido|Funcional|RF-01|☐|
-|TC-02|Login con credenciales inválidas → mensaje de error|Funcional|RF-01|☐|
-|TC-03|Contraseña almacenada con hash (no texto plano)|Seguridad|RF-01 (RNF-04)|☐|
-|TC-04|Administrador accede a todos los módulos|Seguridad/Roles|RF-02|☐|
-|TC-05|Bodeguero no accede al módulo de usuarios|Seguridad/Roles|RF-02|☐|
-|TC-06|Crear insumo con datos válidos → aparece en lista|Funcional|RF-03|☐|
-|TC-07|Crear insumo sin nombre → validación impide guardar|Funcional|RF-03|☐|
-|TC-08|Editar insumo existente → cambio reflejado|Funcional|RF-03|☐|
+| TC    | Caso de prueba                                      | Tipo            | RF             | Estado |
+| ----- | --------------------------------------------------- | --------------- | -------------- | ------ |
+| TC-01 | Login con credenciales válidas → acceso concedido   | Funcional       | RF-01          | ☐      |
+| TC-02 | Login con credenciales inválidas → mensaje de error | Funcional       | RF-01          | ☐      |
+| TC-03 | Contraseña almacenada con hash (no texto plano)     | Seguridad       | RF-01 (RNF-04) | ☐      |
+| TC-04 | Administrador accede a todos los módulos            | Seguridad/Roles | RF-02          | ☐      |
+| TC-05 | Bodeguero no accede al módulo de usuarios           | Seguridad/Roles | RF-02          | ☐      |
+| TC-06 | Crear insumo con datos válidos → aparece en lista   | Funcional       | RF-03          | ☐      |
+| TC-07 | Crear insumo sin nombre → validación impide guardar | Funcional       | RF-03          | ☐      |
+| TC-08 | Editar insumo existente → cambio reflejado          | Funcional       | RF-03          | ☐      |
 
 ### Semana 2 — Inventario y producción (módulo crítico)
 

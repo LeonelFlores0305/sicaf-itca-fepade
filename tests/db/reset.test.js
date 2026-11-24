@@ -1,63 +1,49 @@
 const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
 const path = require('path');
-const Database = require('better-sqlite3');
+const { BD_PRUEBA, configurarEntornoPrueba, limpiarEntornoPrueba } = require('../helpers/bdPrueba');
+
+configurarEntornoPrueba();
+
+const conexion = require('../../src/db/connection');
 
 const SCRIPT = path.resolve(__dirname, '../../scripts/reset-db.js');
 
 describe('scripts/reset-db.js', () => {
-  let dirTemporal;
-  let rutaBd;
-
-  const reiniciar = () =>
+  // El script corre en su propio proceso, siempre contra la BD de prueba.
+  const reiniciar = (entorno = {}) =>
     execFileSync(process.execPath, [SCRIPT], {
-      env: { ...process.env, DB_PATH: rutaBd, BCRYPT_ROUNDS: '4' },
+      env: { ...process.env, PGDATABASE: BD_PRUEBA, DATABASE_URL: '', BCRYPT_ROUNDS: '4', ...entorno },
       encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
 
-  const conBd = (operacion) => {
-    const db = new Database(rutaBd);
-    try {
-      return operacion(db);
-    } finally {
-      db.close();
-    }
-  };
+  afterAll(() => limpiarEntornoPrueba());
 
-  beforeEach(() => {
-    dirTemporal = fs.mkdtempSync(path.join(os.tmpdir(), 'sicaf-reset-'));
-    rutaBd = path.join(dirTemporal, 'reset.db');
+  test('crea las tablas, aplica las migraciones y carga el seed', async () => {
+    expect(reiniciar()).toContain(`BD reiniciada: ${BD_PRUEBA}`);
+
+    const totales = await conexion.una(`SELECT
+      (SELECT COUNT(*) FROM schema_migrations) AS migraciones,
+      (SELECT COUNT(*) FROM usuarios) AS usuarios,
+      (SELECT COUNT(*) FROM productos) AS productos`);
+
+    expect(totales).toEqual({ migraciones: 1, usuarios: 4, productos: 5 });
   });
 
-  afterEach(() => fs.rmSync(dirTemporal, { recursive: true, force: true }));
-
-  test('crea la BD, aplica las migraciones y carga el seed', () => {
-    expect(reiniciar()).toContain('BD reiniciada');
-
-    const totales = conBd((db) => ({
-      migraciones: db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n,
-      usuarios: db.prepare('SELECT COUNT(*) AS n FROM usuarios').get().n,
-      productos: db.prepare('SELECT COUNT(*) AS n FROM productos').get().n,
-    }));
-
-    expect(totales.migraciones).toBeGreaterThanOrEqual(2);
-    expect(totales.usuarios).toBe(4);
-    expect(totales.productos).toBe(5);
-  });
-
-  test('descarta los cambios y vuelve a los datos iniciales', () => {
+  test('descarta los cambios y vuelve a los datos iniciales', async () => {
     reiniciar();
-    conBd((db) => {
-      db.prepare('UPDATE productos SET stock_actual = 1 WHERE nombre = ?').run('Pollo');
-      db.prepare("INSERT INTO productos (nombre, unidad) VALUES ('Temporal', 'Libra')").run();
-    });
+    await conexion.consulta('UPDATE productos SET stock_actual = 1 WHERE nombre = $1', ['Pollo']);
+    await conexion.consulta("INSERT INTO productos (nombre, unidad) VALUES ('Temporal', 'Libra')");
 
     reiniciar();
 
-    conBd((db) => {
-      expect(db.prepare('SELECT stock_actual FROM productos WHERE nombre = ?').get('Pollo').stock_actual).toBe(50);
-      expect(db.prepare('SELECT COUNT(*) AS n FROM productos').get().n).toBe(5);
-    });
+    expect(await conexion.una('SELECT stock_actual FROM productos WHERE nombre = $1', ['Pollo'])).toEqual({ stock_actual: 50 });
+    expect(await conexion.una('SELECT COUNT(*) AS n FROM productos')).toEqual({ n: 5 });
+    // Los ids vuelven a empezar: la tabla se creó de nuevo.
+    expect(await conexion.una('SELECT MIN(id) AS id FROM productos')).toEqual({ id: 1 });
+  });
+
+  test('se niega a correr con NODE_ENV=production', () => {
+    expect(() => reiniciar({ NODE_ENV: 'production' })).toThrow(/NODE_ENV=production/);
   });
 });

@@ -1,25 +1,25 @@
 const recetaService = require('../services/recetaService');
 
-function listar(req, res) {
-  const recetas = recetaService.listar();
+async function listar(req, res) {
+  const recetas = await recetaService.listar();
   res.json({ recetas, total: recetas.length });
 }
 
-function obtener(req, res) {
-  res.json({ receta: recetaService.obtener(req.params.id) });
+async function obtener(req, res) {
+  res.json({ receta: await recetaService.obtener(req.params.id) });
 }
 
-function crear(req, res) {
-  const receta = recetaService.crear(req.body);
+async function crear(req, res) {
+  const receta = await recetaService.crear(req.body);
   res.status(201).location(`/api/recetas/${receta.id}`).json({ receta });
 }
 
-function actualizar(req, res) {
-  res.json({ receta: recetaService.actualizar(req.params.id, req.body) });
+async function actualizar(req, res) {
+  res.json({ receta: await recetaService.actualizar(req.params.id, req.body) });
 }
 
-function eliminar(req, res) {
-  recetaService.eliminar(req.params.id);
+async function eliminar(req, res) {
+  await recetaService.eliminar(req.params.id);
   res.status(204).end();
 }
 

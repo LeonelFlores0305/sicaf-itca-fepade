@@ -5,7 +5,7 @@ const {
   iniciarSesionComo,
 } = require('../helpers/bdPrueba');
 
-const dirTemporal = configurarEntornoPrueba();
+configurarEntornoPrueba();
 
 const jwt = require('jsonwebtoken');
 const request = require('supertest');
@@ -71,12 +71,12 @@ const RUTA_API = {
 describe('menú según rol y permisos', () => {
   let app;
 
-  beforeEach(() => {
-    reiniciarDatos(conexion.db);
+  beforeEach(async () => {
+    await reiniciarDatos();
     app = createApp();
   });
 
-  afterAll(() => limpiarEntornoPrueba(conexion.db, dirTemporal));
+  afterAll(async () => await limpiarEntornoPrueba());
 
   describe('contenido por rol (RF-02)', () => {
     test.each(Object.keys(ESPERADO))('%s recibe exactamente sus módulos y su nivel', (rol) => {
@@ -134,9 +134,7 @@ describe('menú según rol y permisos', () => {
     });
 
     test('el menú sigue al rol de la BD, no al que dice el token', async () => {
-      const { id, username } = conexion.db
-        .prepare('SELECT id, username FROM usuarios WHERE username = ?')
-        .get('caja');
+      const { id, username } = await conexion.una('SELECT id, username FROM usuarios WHERE username = $1', ['caja']);
       const token = jwt.sign({ username, rol: 'ADMINISTRADOR' }, process.env.JWT_SECRET, {
         subject: String(id),
         expiresIn: '30m',
@@ -151,7 +149,7 @@ describe('menú según rol y permisos', () => {
 
     test('un cambio de rol en la BD cambia el menú en la siguiente petición', async () => {
       const agente = await iniciarSesionComo(app, 'caja');
-      conexion.db.prepare('UPDATE usuarios SET rol = ? WHERE username = ?').run('BODEGUERO', 'caja');
+      await conexion.consulta('UPDATE usuarios SET rol = $1 WHERE username = $2', ['BODEGUERO', 'caja']);
 
       const { body } = await agente.get('/api/auth/me');
       expect(accesos(body.menu)).toEqual(ESPERADO.BODEGUERO);

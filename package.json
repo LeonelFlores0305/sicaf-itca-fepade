@@ -10,7 +10,10 @@
     "test:regresion": "jest --runInBand tests/regresion",
     "db:migrate": "node src/db/migrate.js",
     "db:seed": "node src/db/seed.js",
-    "db:reset": "node scripts/reset-db.js"
+    "db:reset": "node scripts/reset-db.js",
+    "db:migrar-sqlite": "node scripts/migrate-sqlite-to-pg.js",
+    "start:produccion": "node src/db/migrate.js && node src/server.js",
+    "verificar:despliegue": "node scripts/verificar-despliegue.js"
   },
   "repository": {
     "type": "git",
@@ -31,7 +34,6 @@
   "homepage": "https://github.com/LeonelFlores0305/sicaf-itca-fepade#readme",
   "dependencies": {
     "bcryptjs": "^3.0.3",
-    "better-sqlite3": "^13.0.3",
     "cookie-parser": "^1.4.7",
     "dotenv": "^18.0.9",
     "exceljs": "^4.4.0",
@@ -40,17 +42,23 @@
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
     "pdfkit": "^0.20.2",
+    "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "better-sqlite3": "^13.2.0",
     "jest": "^30.5.2",
     "nodemon": "^3.1.14",
     "supertest": "^7.3.1"
   },
   "jest": {
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "maxWorkers": 1
   },
   "allowScripts": {
     "better-sqlite3@13.0.3": true
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

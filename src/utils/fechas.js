@@ -1,4 +1,4 @@
-// El "día" de la cafetería es el de Santa Tecla, no el UTC en que SQLite guarda CURRENT_TIMESTAMP.
+// El "día" de la cafetería es el de Santa Tecla, no el UTC en que PostgreSQL guarda las fechas (TIMESTAMPTZ).
 // Sin esto, una producción a las 7 p. m. (01:00 UTC del día siguiente) caería en el historial
 // de mañana (TC-18). El Salvador no cambia de horario, pero el cálculo sirve para cualquier zona.
 const ZONA_HORARIA = process.env.ZONA_HORARIA || 'America/El_Salvador';
@@ -34,15 +34,17 @@ function desfaseMs(instanteMs) {
   return comoUtc - instanteMs;
 }
 
-// Formato de CURRENT_TIMESTAMP en SQLite: 'YYYY-MM-DD HH:MM:SS' en UTC.
-const aTextoSqlite = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+// Límite de un rango para comparar contra columnas TIMESTAMPTZ: 'YYYY-MM-DD HH:MM:SS+00'. El +00
+// explícito hace que PostgreSQL lo lea como UTC sea cual sea la zona de la sesión: en despliegue, un
+// pooler (Neon, Supabase en modo transacción) puede no aplicar la zona UTC que fija la conexión.
+const aTextoUtc = (ms) => `${new Date(ms).toISOString().slice(0, 19).replace('T', ' ')}+00`;
 
 /** Intervalo [inicio, fin) en UTC que cubre el día local indicado ('YYYY-MM-DD'). */
 function rangoUtcDelDia(dia) {
   const [anio, mes, numero] = dia.split('-').map(Number);
   const medianocheComoUtc = Date.UTC(anio, mes - 1, numero);
   const inicio = medianocheComoUtc - desfaseMs(medianocheComoUtc);
-  return { inicio: aTextoSqlite(inicio), fin: aTextoSqlite(inicio + MS_DIA) };
+  return { inicio: aTextoUtc(inicio), fin: aTextoUtc(inicio + MS_DIA) };
 }
 
 // true si el texto es una fecha de calendario real (rechaza 2026-02-30).
@@ -72,7 +74,7 @@ const formatoFechaHora = new Intl.DateTimeFormat('es-SV', {
   hourCycle: 'h23',
 });
 
-// '2026-11-03 01:00:00' (UTC, como lo guarda SQLite) → '02/11/2026, 19:00' en la hora de la cafetería.
+// '2026-11-03 01:00:00' (UTC, como lo entrega la BD) → '02/11/2026, 19:00' en la hora de la cafetería.
 const fechaHoraLocal = (textoUtc) => formatoFechaHora.format(new Date(`${String(textoUtc).replace(' ', 'T')}Z`));
 
 // Primer día del mes local en curso ('AAAA-MM-01'): período por defecto del panel (RF-14).
@@ -81,4 +83,36 @@ const inicioDeMesLocal = (instante = new Date()) => `${diaLocal(instante).slice(
 // 'AAAA-MM-DD' → 'DD/MM/AAAA' para títulos de reportes.
 const diaLegible = (dia) => dia.split('-').reverse().join('/');
 
-module.exports = { ZONA_HORARIA, diaLocal, inicioDeMesLocal, rangoUtcDelDia, rangoUtcEntre, diasEntre, esDiaValido, fechaHoraLocal, diaLegible };
+// Suma días de calendario a 'AAAA-MM-DD' (aritmética en UTC: no la afecta ningún cambio de horario).
+function sumarDias(dia, n) {
+  const [anio, mes, numero] = dia.split('-').map(Number);
+  return new Date(Date.UTC(anio, mes - 1, numero + n)).toISOString().slice(0, 10);
+}
+
+// '2026-11-03 01:00:00' (UTC de la BD) → día local en que ocurrió.
+const diaLocalDeTexto = (textoUtc) => diaLocal(new Date(`${String(textoUtc).replace(' ', 'T')}Z`));
+
+// '2026-11-03 01:00:00' (UTC de la BD) → hora local (0–23) en que ocurrió.
+function horaLocalDeTexto(textoUtc) {
+  const instante = new Date(`${String(textoUtc).replace(' ', 'T')}Z`);
+  return Number(formatoPartes.formatToParts(instante).find((p) => p.type === 'hour').value);
+}
+
+// Hora local (0–23) del instante: el panel de "Hoy" marca la hora en curso.
+const horaLocal = (instante = new Date()) => Number(formatoPartes.formatToParts(instante).find((p) => p.type === 'hour').value);
+
+module.exports = {
+  ZONA_HORARIA,
+  diaLocal,
+  inicioDeMesLocal,
+  rangoUtcDelDia,
+  rangoUtcEntre,
+  diasEntre,
+  esDiaValido,
+  fechaHoraLocal,
+  diaLegible,
+  sumarDias,
+  diaLocalDeTexto,
+  horaLocalDeTexto,
+  horaLocal,
+};

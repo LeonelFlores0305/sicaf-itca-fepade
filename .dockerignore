@@ -1,0 +1,20 @@
+# Nada de secretos, datos locales ni material del curso en la imagen.
+.env
+.env.*
+!.env.example
+data/
+node_modules/
+coverage/
+.git/
+SICAF-Notas/
+01_plan/
+02_casos_prueba/
+03_evidencias/
+04_defectos/
+05_reportes_generados/
+06_seed_data/
+07_documentacion/
+legacy/
+tests/
+scripts/
+*.log
