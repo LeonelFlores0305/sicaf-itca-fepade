@@ -3,10 +3,12 @@ const {
   reiniciarDatos,
   limpiarEntornoPrueba,
   iniciarSesionComo,
+  VIOLACION_CHECK,
+  conEstado,
 } = require('../helpers/bdPrueba');
 const { esperarKardexConsistente } = require('../helpers/kardex');
 
-const dirTemporal = configurarEntornoPrueba();
+configurarEntornoPrueba();
 
 const request = require('supertest');
 const createApp = require('../../src/app');
@@ -15,10 +17,10 @@ const { enTransaccion } = require('../../src/db/transaccion');
 const movimientoModel = require('../../src/models/movimientoModel');
 const inventarioService = require('../../src/services/inventarioService');
 
-const idDe = (nombre) => conexion.db.prepare('SELECT id FROM productos WHERE nombre = ?').get(nombre).id;
-const stockDe = (nombre) =>
-  conexion.db.prepare('SELECT stock_actual FROM productos WHERE nombre = ?').get(nombre).stock_actual;
-const totalMovimientos = () => conexion.db.prepare('SELECT COUNT(*) AS n FROM movimientos_inventario').get().n;
+const idDe = async (nombre) => (await conexion.una('SELECT id FROM productos WHERE nombre = $1', [nombre])).id;
+const stockDe = async (nombre) =>
+  (await conexion.una('SELECT stock_actual FROM productos WHERE nombre = $1', [nombre])).stock_actual;
+const totalMovimientos = async () => (await conexion.una('SELECT COUNT(*) AS n FROM movimientos_inventario')).n;
 const camposConError = (respuesta) => respuesta.body.error.details.map((d) => d.campo);
 
 describe('inventario y kardex (RF-04, RF-05)', () => {
@@ -26,29 +28,27 @@ describe('inventario y kardex (RF-04, RF-05)', () => {
   let bodega;
 
   beforeEach(async () => {
-    reiniciarDatos(conexion.db);
+    await reiniciarDatos();
     app = createApp();
     bodega = await iniciarSesionComo(app, 'bodega');
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     jest.restoreAllMocks();
     // Pase lo que pase en la prueba, el kardex debe seguir cuadrando con el stock.
-    esperarKardexConsistente(conexion.db);
+    await esperarKardexConsistente();
   });
 
-  afterAll(() => limpiarEntornoPrueba(conexion.db, dirTemporal));
+  afterAll(async () => await limpiarEntornoPrueba());
 
-  const entrada = (agente, nombre, cantidad, extra = {}) =>
-    agente.post('/api/inventario/entradas').send({ producto_id: idDe(nombre), cantidad, ...extra });
-  const salida = (agente, nombre, cantidad, extra = {}) =>
-    agente.post('/api/inventario/salidas').send({ producto_id: idDe(nombre), cantidad, ...extra });
+  const entrada = async (agente, nombre, cantidad, extra = {}) =>
+    agente.post('/api/inventario/entradas').send({ producto_id: await idDe(nombre), cantidad, ...extra });
+  const salida = async (agente, nombre, cantidad, extra = {}) =>
+    agente.post('/api/inventario/salidas').send({ producto_id: await idDe(nombre), cantidad, ...extra });
 
   describe('saldo inicial', () => {
-    test('el seed deja un movimiento SALDO_INICIAL por insumo y el kardex cuadra', () => {
-      const filas = conexion.db
-        .prepare("SELECT COUNT(*) AS n FROM movimientos_inventario WHERE referencia_tipo = 'SALDO_INICIAL'")
-        .get();
+    test('el seed deja un movimiento SALDO_INICIAL por insumo y el kardex cuadra', async () => {
+      const filas = await conexion.una("SELECT COUNT(*) AS n FROM movimientos_inventario WHERE referencia_tipo = 'SALDO_INICIAL'");
       expect(filas.n).toBe(5);
     });
   });
@@ -67,15 +67,15 @@ describe('inventario y kardex (RF-04, RF-05)', () => {
         observacion: 'Factura 001',
         usuario: 'bodega',
       });
-      expect(stockDe('Pollo')).toBe(70);
+      expect(await stockDe('Pollo')).toBe(70);
 
-      const { body } = await bodega.get(`/api/inventario/kardex/${idDe('Pollo')}`).expect(200);
+      const { body } = await bodega.get(`/api/inventario/kardex/${await idDe('Pollo')}`).expect(200);
       expect(body.movimientos.at(-1)).toMatchObject({ tipo: 'ENTRADA', cantidad: 20, saldo_resultante: 70 });
     });
 
     test('suma decimales sin error de punto flotante (0.1 × 3 = 0.3)', async () => {
-      for (let i = 0; i < 3; i += 1) await entrada(bodega, 'Sal', 0.1).expect(201);
-      expect(stockDe('Sal')).toBe(10.3);
+      for (let i = 0; i < 3; i += 1) conEstado(await entrada(bodega, 'Sal', 0.1), 201);
+      expect(await stockDe('Sal')).toBe(10.3);
     });
   });
 
@@ -85,23 +85,23 @@ describe('inventario y kardex (RF-04, RF-05)', () => {
 
       expect(respuesta.status).toBe(201);
       expect(respuesta.body.movimiento).toMatchObject({ tipo: 'SALIDA', sentido: -1, cantidad: 5, saldo_resultante: 95 });
-      expect(stockDe('Arroz')).toBe(95);
+      expect(await stockDe('Arroz')).toBe(95);
     });
 
     test('puede sacar exactamente todo el stock y quedar en 0', async () => {
-      await salida(bodega, 'Aceite', 20).expect(201);
-      expect(stockDe('Aceite')).toBe(0);
+      conEstado(await salida(bodega, 'Aceite', 20), 201);
+      expect(await stockDe('Aceite')).toBe(0);
     });
   });
 
   describe('TC-11: el kardex lista todos los movimientos con su saldo', () => {
     test('orden cronológico, saldo correcto en cada línea y totales', async () => {
-      await entrada(bodega, 'Pollo', 20).expect(201);
-      await salida(bodega, 'Pollo', 5).expect(201);
-      await salida(bodega, 'Pollo', 12.5).expect(201);
-      await entrada(bodega, 'Arroz', 3).expect(201); // de otro insumo: no debe aparecer
+      conEstado(await entrada(bodega, 'Pollo', 20), 201);
+      conEstado(await salida(bodega, 'Pollo', 5), 201);
+      conEstado(await salida(bodega, 'Pollo', 12.5), 201);
+      conEstado(await entrada(bodega, 'Arroz', 3), 201); // de otro insumo: no debe aparecer
 
-      const { body } = await bodega.get(`/api/inventario/kardex/${idDe('Pollo')}`).expect(200);
+      const { body } = await bodega.get(`/api/inventario/kardex/${await idDe('Pollo')}`).expect(200);
 
       expect(body.movimientos.map(({ tipo, cantidad, saldo_resultante }) => [tipo, cantidad, saldo_resultante])).toEqual([
         ['ENTRADA', 50, 50],
@@ -120,30 +120,30 @@ describe('inventario y kardex (RF-04, RF-05)', () => {
 
     test('insumo inexistente o eliminado → 404', async () => {
       expect((await bodega.get('/api/inventario/kardex/9999')).status).toBe(404);
-      await bodega.delete(`/api/productos/${idDe('Sal')}`).expect(204);
-      expect((await bodega.get(`/api/inventario/kardex/${idDe('Sal')}`)).status).toBe(404);
+      await bodega.delete(`/api/productos/${await idDe('Sal')}`).expect(204);
+      expect((await bodega.get(`/api/inventario/kardex/${await idDe('Sal')}`)).status).toBe(404);
     });
   });
 
   describe('TC-12: no se permite una salida mayor al stock', () => {
     test('−200 lb de Arroz se rechaza y nada cambia', async () => {
-      const movimientosAntes = totalMovimientos();
+      const movimientosAntes = await totalMovimientos();
       const respuesta = await salida(bodega, 'Arroz', 200);
 
       expect(respuesta.status).toBe(409);
       expect(respuesta.body.error.code).toBe('STOCK_INSUFICIENTE');
       expect(respuesta.body.error.message).toMatch(/Arroz/);
       expect(respuesta.body.error.details).toEqual([
-        { producto_id: idDe('Arroz'), insumo: 'Arroz', unidad: 'Libra', requerido: 200, disponible: 100 },
+        { producto_id: await idDe('Arroz'), insumo: 'Arroz', unidad: 'Libra', requerido: 200, disponible: 100 },
       ]);
-      expect(stockDe('Arroz')).toBe(100);
-      expect(totalMovimientos()).toBe(movimientosAntes);
+      expect(await stockDe('Arroz')).toBe(100);
+      expect(await totalMovimientos()).toBe(movimientosAntes);
     });
 
-    test('la BD rechaza un stock negativo aunque se salte el servicio', () => {
-      expect(() =>
-        conexion.db.prepare('UPDATE productos SET stock_actual = -1 WHERE nombre = ?').run('Arroz')
-      ).toThrow(/CHECK constraint failed/);
+    test('la BD rechaza un stock negativo aunque se salte el servicio', async () => {
+      await expect(conexion.consulta('UPDATE productos SET stock_actual = -1 WHERE nombre = $1', ['Arroz'])).rejects.toMatchObject({
+        code: VIOLACION_CHECK,
+      });
     });
   });
 
@@ -161,7 +161,7 @@ describe('inventario y kardex (RF-04, RF-05)', () => {
       expect(existencias.body.productos.find((p) => p.nombre === 'Sal').en_alerta).toBe(true);
       expect(existencias.body.productos.find((p) => p.nombre === 'Pollo').en_alerta).toBe(false);
 
-      await entrada(bodega, 'Sal', 0.0001).expect(201);
+      conEstado(await entrada(bodega, 'Sal', 0.0001), 201);
       expect((await bodega.get('/api/inventario/alertas')).body.total).toBe(0);
     });
 
@@ -182,26 +182,29 @@ describe('inventario y kardex (RF-04, RF-05)', () => {
       const respuesta = await entrada(bodega, 'Pollo', 20);
 
       expect(respuesta.status).toBe(500);
-      expect(stockDe('Pollo')).toBe(50);
+      expect(await stockDe('Pollo')).toBe(50);
     });
 
-    test('un error después de varios movimientos revierte todos', () => {
-      expect(() =>
-        enTransaccion(() => {
-          inventarioService.aplicarMovimiento({ productoId: idDe('Pollo'), tipo: 'SALIDA', cantidad: 10 });
-          inventarioService.aplicarMovimiento({ productoId: idDe('Arroz'), tipo: 'SALIDA', cantidad: 500 });
+    test('un error después de varios movimientos revierte todos', async () => {
+      const pollo = await idDe('Pollo');
+      const arroz = await idDe('Arroz');
+      await expect(
+        enTransaccion(async () => {
+          await inventarioService.aplicarMovimiento({ productoId: pollo, tipo: 'SALIDA', cantidad: 10 });
+          await inventarioService.aplicarMovimiento({ productoId: arroz, tipo: 'SALIDA', cantidad: 500 });
         })
-      ).toThrow(/Stock insuficiente de Arroz/);
+      ).rejects.toThrow(/Stock insuficiente de Arroz/);
 
-      expect(stockDe('Pollo')).toBe(50);
-      expect(stockDe('Arroz')).toBe(100);
+      expect(await stockDe('Pollo')).toBe(50);
+      expect(await stockDe('Arroz')).toBe(100);
     });
 
-    test('aplicarMovimiento fuera de una transacción se niega a ejecutarse', () => {
-      expect(() =>
-        inventarioService.aplicarMovimiento({ productoId: idDe('Pollo'), tipo: 'ENTRADA', cantidad: 1 })
-      ).toThrow(/dentro de una transacción/);
-      expect(stockDe('Pollo')).toBe(50);
+    test('aplicarMovimiento fuera de una transacción se niega a ejecutarse', async () => {
+      const pollo = await idDe('Pollo');
+      await expect(inventarioService.aplicarMovimiento({ productoId: pollo, tipo: 'ENTRADA', cantidad: 1 })).rejects.toThrow(
+        /dentro de una transacción/
+      );
+      expect(await stockDe('Pollo')).toBe(50);
     });
   });
 
@@ -218,14 +221,14 @@ describe('inventario y kardex (RF-04, RF-05)', () => {
       ['observación muy larga', { observacion: 'x'.repeat(201) }, 'observacion'],
       ['campo extra', { stock_actual: 1 }, ''],
     ])('%s → 422', async (caso, cambios, campo) => {
-      const movimientosAntes = totalMovimientos();
+      const movimientosAntes = await totalMovimientos();
       const respuesta = await bodega
         .post('/api/inventario/entradas')
-        .send({ producto_id: idDe('Pollo'), cantidad: 5, ...cambios });
+        .send({ producto_id: await idDe('Pollo'), cantidad: 5, ...cambios });
 
       expect(respuesta.status).toBe(422);
       expect(camposConError(respuesta)).toContain(campo);
-      expect(totalMovimientos()).toBe(movimientosAntes);
+      expect(await totalMovimientos()).toBe(movimientosAntes);
     });
 
     test('insumo inexistente → 404', async () => {
@@ -265,11 +268,11 @@ describe('inventario y kardex (RF-04, RF-05)', () => {
       [45, -1, 5, 45],
     ])('corregir el stock inicial a %d registra un AJUSTE (sentido %d, cantidad %d)', async (nuevo, sentido, cantidad, saldo) => {
       await bodega
-        .put(`/api/productos/${idDe('Pollo')}`)
+        .put(`/api/productos/${await idDe('Pollo')}`)
         .send({ nombre: 'Pollo', unidad: 'Libra', stock_minimo: 15, stock_inicial: nuevo })
         .expect(200);
 
-      const { body } = await bodega.get(`/api/inventario/kardex/${idDe('Pollo')}`);
+      const { body } = await bodega.get(`/api/inventario/kardex/${await idDe('Pollo')}`);
       expect(body.movimientos.at(-1)).toMatchObject({
         tipo: 'AJUSTE',
         sentido,
@@ -280,12 +283,12 @@ describe('inventario y kardex (RF-04, RF-05)', () => {
     });
 
     test('editar sin cambiar el stock inicial no registra movimientos', async () => {
-      const antes = totalMovimientos();
+      const antes = await totalMovimientos();
       await bodega
-        .put(`/api/productos/${idDe('Pollo')}`)
+        .put(`/api/productos/${await idDe('Pollo')}`)
         .send({ nombre: 'Pollo', unidad: 'Libra', stock_minimo: 20, stock_inicial: 50 })
         .expect(200);
-      expect(totalMovimientos()).toBe(antes);
+      expect(await totalMovimientos()).toBe(antes);
     });
   });
 
@@ -293,9 +296,9 @@ describe('inventario y kardex (RF-04, RF-05)', () => {
     const OPERACIONES = {
       existencias: (a) => a.get('/api/inventario'),
       alertas: (a) => a.get('/api/inventario/alertas'),
-      kardex: (a) => a.get(`/api/inventario/kardex/${idDe('Pollo')}`),
-      entrada: (a) => a.post('/api/inventario/entradas').send({ producto_id: idDe('Pollo'), cantidad: 1 }),
-      salida: (a) => a.post('/api/inventario/salidas').send({ producto_id: idDe('Pollo'), cantidad: 1 }),
+      kardex: async (a) => a.get(`/api/inventario/kardex/${await idDe('Pollo')}`),
+      entrada: async (a) => a.post('/api/inventario/entradas').send({ producto_id: await idDe('Pollo'), cantidad: 1 }),
+      salida: async (a) => a.post('/api/inventario/salidas').send({ producto_id: await idDe('Pollo'), cantidad: 1 }),
     };
 
     test.each([
@@ -321,9 +324,9 @@ describe('inventario y kardex (RF-04, RF-05)', () => {
       ['caja', 'salida', 403],
     ])('%s → %s responde %i', async (username, operacion, esperado) => {
       const agente = await iniciarSesionComo(app, username);
-      const antes = stockDe('Pollo');
+      const antes = await stockDe('Pollo');
       expect((await OPERACIONES[operacion](agente)).status).toBe(esperado);
-      if (esperado === 403) expect(stockDe('Pollo')).toBe(antes);
+      if (esperado === 403) expect(await stockDe('Pollo')).toBe(antes);
     });
 
     test.each(Object.keys(OPERACIONES))('%s sin sesión → 401', async (operacion) => {

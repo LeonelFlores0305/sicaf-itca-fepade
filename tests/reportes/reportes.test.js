@@ -7,7 +7,7 @@ const {
 const { esperarKardexConsistente } = require('../helpers/kardex');
 const { binario, textoDePdf, paginasDePdf } = require('../helpers/archivos');
 
-const dirTemporal = configurarEntornoPrueba();
+configurarEntornoPrueba();
 
 const ExcelJS = require('exceljs');
 const request = require('supertest');
@@ -17,10 +17,10 @@ const recetaService = require('../../src/services/recetaService');
 
 const RUTA = '/api/reportes';
 const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const idDe = (nombre) => conexion.db.prepare('SELECT id FROM productos WHERE nombre = ?').get(nombre).id;
-const ultimoMovimiento = () => conexion.db.prepare('SELECT MAX(id) AS id FROM movimientos_inventario').get().id;
-const fecharMovimientosDesde = (desdeId, fecha) =>
-  conexion.db.prepare('UPDATE movimientos_inventario SET fecha = ? WHERE id > ?').run(fecha, desdeId);
+const idDe = async (nombre) => (await conexion.una('SELECT id FROM productos WHERE nombre = $1', [nombre])).id;
+const ultimoMovimiento = async () => (await conexion.una('SELECT MAX(id) AS id FROM movimientos_inventario')).id;
+const fecharMovimientosDesde = async (desdeId, fecha) =>
+  await conexion.consulta('UPDATE movimientos_inventario SET fecha = $1 WHERE id > $2', [fecha, desdeId]);
 const camposConError = (respuesta) => respuesta.body.error.details.map((d) => d.campo);
 const seccion = (reporte, id) => reporte.secciones.find((s) => s.id === id);
 
@@ -31,46 +31,46 @@ const seccion = (reporte, id) => reporte.secciones.find((s) => s.id === id);
  *   20-oct merma técnica −2 (58) · 22-oct mermas de Tomate · 25-oct salida −5 (53)
  */
 async function cargarOctubre(admin) {
-  conexion.db.prepare("UPDATE movimientos_inventario SET fecha = '2026-10-01 15:00:00'").run();
+  await conexion.consulta("UPDATE movimientos_inventario SET fecha = '2026-10-01 15:00:00'");
 
-  let marca = ultimoMovimiento();
-  await admin.post('/api/inventario/entradas').send({ producto_id: idDe('Pollo'), cantidad: 20 }).expect(201);
-  fecharMovimientosDesde(marca, '2026-10-10 15:00:00');
+  let marca = await ultimoMovimiento();
+  await admin.post('/api/inventario/entradas').send({ producto_id: await idDe('Pollo'), cantidad: 20 }).expect(201);
+  await fecharMovimientosDesde(marca, '2026-10-10 15:00:00');
 
-  const recetaId = recetaService.crear({
+  const recetaId = (await recetaService.crear({
     nombre: 'Arroz con pollo',
     ingredientes: [
-      { producto_id: idDe('Pollo'), cantidad_por_porcion: 0.5 },
-      { producto_id: idDe('Arroz'), cantidad_por_porcion: 0.25 },
-      { producto_id: idDe('Tomate'), cantidad_por_porcion: 0.1 },
-      { producto_id: idDe('Aceite'), cantidad_por_porcion: 0.02 },
-      { producto_id: idDe('Sal'), cantidad_por_porcion: 0.01 },
+      { producto_id: await idDe('Pollo'), cantidad_por_porcion: 0.5 },
+      { producto_id: await idDe('Arroz'), cantidad_por_porcion: 0.25 },
+      { producto_id: await idDe('Tomate'), cantidad_por_porcion: 0.1 },
+      { producto_id: await idDe('Aceite'), cantidad_por_porcion: 0.02 },
+      { producto_id: await idDe('Sal'), cantidad_por_porcion: 0.01 },
     ],
-  }).id;
-  marca = ultimoMovimiento();
+  })).id;
+  marca = await ultimoMovimiento();
   const { body } = await admin.post('/api/produccion').send({ receta_id: recetaId, porciones: 20 }).expect(201);
-  conexion.db.prepare("UPDATE producciones SET fecha = '2026-10-15 15:00:00' WHERE id = ?").run(body.produccion.id);
-  fecharMovimientosDesde(marca, '2026-10-15 15:00:00');
+  await conexion.consulta("UPDATE producciones SET fecha = '2026-10-15 15:00:00' WHERE id = $1", [body.produccion.id]);
+  await fecharMovimientosDesde(marca, '2026-10-15 15:00:00');
 
-  marca = ultimoMovimiento();
-  await admin.post('/api/mermas').send({ producto_id: idDe('Pollo'), tipo: 'TECNICA', cantidad: 2, motivo: 'Recortes de piel' }).expect(201);
-  conexion.db.prepare("UPDATE mermas SET fecha = '2026-10-20 15:00:00'").run();
-  fecharMovimientosDesde(marca, '2026-10-20 15:00:00');
+  marca = await ultimoMovimiento();
+  await admin.post('/api/mermas').send({ producto_id: await idDe('Pollo'), tipo: 'TECNICA', cantidad: 2, motivo: 'Recortes de piel' }).expect(201);
+  await conexion.consulta("UPDATE mermas SET fecha = '2026-10-20 15:00:00'");
+  await fecharMovimientosDesde(marca, '2026-10-20 15:00:00');
 
-  marca = ultimoMovimiento();
+  marca = await ultimoMovimiento();
   for (const [tipo, cantidad, motivo] of [
     ['TECNICA', 0.1, 'Cáscaras'],
     ['TECNICA', 0.2, 'Semillas'],
     ['FACTOR_HUMANO', 0.4, 'Se cayó al piso'],
   ]) {
-    await admin.post('/api/mermas').send({ producto_id: idDe('Tomate'), tipo, cantidad, motivo }).expect(201);
+    await admin.post('/api/mermas').send({ producto_id: await idDe('Tomate'), tipo, cantidad, motivo }).expect(201);
   }
-  conexion.db.prepare("UPDATE mermas SET fecha = '2026-10-22 15:00:00' WHERE fecha <> '2026-10-20 15:00:00'").run();
-  fecharMovimientosDesde(marca, '2026-10-22 15:00:00');
+  await conexion.consulta("UPDATE mermas SET fecha = '2026-10-22 15:00:00' WHERE fecha <> '2026-10-20 15:00:00'");
+  await fecharMovimientosDesde(marca, '2026-10-22 15:00:00');
 
-  marca = ultimoMovimiento();
-  await admin.post('/api/inventario/salidas').send({ producto_id: idDe('Pollo'), cantidad: 5 }).expect(201);
-  fecharMovimientosDesde(marca, '2026-10-25 15:00:00');
+  marca = await ultimoMovimiento();
+  await admin.post('/api/inventario/salidas').send({ producto_id: await idDe('Pollo'), cantidad: 5 }).expect(201);
+  await fecharMovimientosDesde(marca, '2026-10-25 15:00:00');
 }
 
 describe('reportes (RF-11, RF-12)', () => {
@@ -81,15 +81,15 @@ describe('reportes (RF-11, RF-12)', () => {
   const descargar = (agente, tipo, consulta) => agente.get(`${RUTA}/${tipo}?${consulta}`).buffer(true).parse(binario);
 
   beforeEach(async () => {
-    reiniciarDatos(conexion.db);
+    await reiniciarDatos();
     app = createApp();
     admin = await iniciarSesionComo(app, 'admin');
     await cargarOctubre(admin);
   });
 
-  afterEach(() => esperarKardexConsistente(conexion.db));
+  afterEach(async () => await esperarKardexConsistente());
 
-  afterAll(() => limpiarEntornoPrueba(conexion.db, dirTemporal));
+  afterAll(async () => await limpiarEntornoPrueba());
 
   describe('inventario', () => {
     test('saldo inicial, entradas, salidas y saldo final de cada insumo en el período', async () => {
@@ -102,7 +102,7 @@ describe('reportes (RF-11, RF-12)', () => {
 
     test('al cierre del mes el saldo final de cada insumo es su stock actual', async () => {
       const { filas } = seccion(await reporte('inventario', 'desde=2026-10-01&hasta=2026-10-31'), 'existencias');
-      const stock = Object.fromEntries(conexion.db.prepare('SELECT nombre, stock_actual FROM productos').all().map((p) => [p.nombre, p.stock_actual]));
+      const stock = Object.fromEntries((await conexion.todas('SELECT nombre, stock_actual FROM productos')).map((p) => [p.nombre, p.stock_actual]));
 
       expect(filas.map((f) => f.insumo)).toEqual(['Aceite', 'Arroz', 'Pollo', 'Sal', 'Tomate']);
       filas.forEach((f) => expect(f.saldo_final).toBeCloseTo(stock[f.insumo], 4));
@@ -110,7 +110,7 @@ describe('reportes (RF-11, RF-12)', () => {
     });
 
     test('marca "Bajo mínimo" según el saldo al cierre', async () => {
-      await admin.post('/api/inventario/salidas').send({ producto_id: idDe('Sal'), cantidad: 7 }).expect(201);
+      await admin.post('/api/inventario/salidas').send({ producto_id: await idDe('Sal'), cantidad: 7 }).expect(201);
       const hoy = (await admin.get(`${RUTA}/inventario`).expect(200)).body.reporte;
       expect(seccion(hoy, 'existencias').filas.find((f) => f.insumo === 'Sal').estado).toBe('Bajo mínimo');
       expect(hoy.resumen).toContainEqual({ etiqueta: 'Bajo el mínimo al cierre', valor: 1 });
@@ -119,7 +119,7 @@ describe('reportes (RF-11, RF-12)', () => {
 
   describe('kardex', () => {
     test('movimientos del período con saldo anterior y final', async () => {
-      const kardex = await reporte('kardex', `producto_id=${idDe('Pollo')}&desde=2026-10-11&hasta=2026-10-20`);
+      const kardex = await reporte('kardex', `producto_id=${await idDe('Pollo')}&desde=2026-10-11&hasta=2026-10-20`);
 
       expect(kardex.titulo).toBe('Kardex de Pollo');
       expect(seccion(kardex, 'movimientos').filas.map((f) => [f.movimiento, f.entrada, f.salida, f.saldo])).toEqual([
@@ -174,7 +174,7 @@ describe('reportes (RF-11, RF-12)', () => {
 
   describe('TC-22: kardex en PDF descargable y legible', () => {
     test('se descarga como PDF con el contenido del kardex', async () => {
-      const respuesta = await descargar(admin, 'kardex', `producto_id=${idDe('Pollo')}&desde=2026-10-01&hasta=2026-10-31&formato=pdf`);
+      const respuesta = await descargar(admin, 'kardex', `producto_id=${await idDe('Pollo')}&desde=2026-10-01&hasta=2026-10-31&formato=pdf`);
 
       expect(respuesta.status).toBe(200);
       expect(respuesta.headers['content-type']).toBe('application/pdf');
@@ -191,9 +191,9 @@ describe('reportes (RF-11, RF-12)', () => {
 
     test('un kardex largo pasa a varias páginas y numera cada una', async () => {
       for (let i = 0; i < 45; i += 1) {
-        await admin.post('/api/inventario/entradas').send({ producto_id: idDe('Arroz'), cantidad: 1 }).expect(201);
+        await admin.post('/api/inventario/entradas').send({ producto_id: await idDe('Arroz'), cantidad: 1 }).expect(201);
       }
-      const { body } = await descargar(admin, 'kardex', `producto_id=${idDe('Arroz')}&formato=pdf`);
+      const { body } = await descargar(admin, 'kardex', `producto_id=${await idDe('Arroz')}&formato=pdf`);
       const paginas = paginasDePdf(body);
       expect(paginas).toBeGreaterThan(1);
       expect(textoDePdf(body)).toContain(`Página ${paginas} de ${paginas}`);
@@ -232,9 +232,7 @@ describe('reportes (RF-11, RF-12)', () => {
 
       const consumo = filasDe(libro.getWorksheet('Consumo por insumo'));
       const fila = (insumo) => consumo.find((f) => f[0] === insumo);
-      const enBd = conexion.db
-        .prepare('SELECT ROUND(SUM(cantidad_teorica), 4) AS t, ROUND(SUM(cantidad_real), 4) AS r FROM produccion_detalle WHERE producto_id = ?')
-        .get(idDe('Aceite'));
+      const enBd = await conexion.una('SELECT ROUND(SUM(cantidad_teorica)::numeric, 4)::float8 AS t, ROUND(SUM(cantidad_real)::numeric, 4)::float8 AS r FROM produccion_detalle WHERE producto_id = $1', [await idDe('Aceite')]);
       expect(fila('Aceite')).toEqual(['Aceite', 'Litro', enBd.t, enBd.r, 0, 0]);
       expect(fila('Pollo')).toEqual(['Pollo', 'Libra', 10, 10, 0, 0]);
       expect(typeof fila('Pollo')[2]).toBe('number');
@@ -243,7 +241,7 @@ describe('reportes (RF-11, RF-12)', () => {
     test('los otros tres reportes también se exportan a Excel', async () => {
       for (const [tipo, consulta] of [
         ['inventario', ''],
-        ['kardex', `producto_id=${idDe('Pollo')}&`],
+        ['kardex', `producto_id=${await idDe('Pollo')}&`],
         ['mermas', ''],
       ]) {
         const respuesta = await descargar(admin, tipo, `${consulta}desde=2026-10-01&hasta=2026-10-31&formato=xlsx`);
@@ -265,7 +263,7 @@ describe('reportes (RF-11, RF-12)', () => {
       ['produccion', (r) => expect(seccion(r, 'producciones').filas).toHaveLength(1)],
       ['mermas', (r) => expect(seccion(r, 'mermas').filas).toHaveLength(0)],
     ])('%s', async (tipo, comprobar) => {
-      const extra = tipo === 'kardex' ? `producto_id=${idDe('Pollo')}&` : '';
+      const extra = tipo === 'kardex' ? `producto_id=${await idDe('Pollo')}&` : '';
       const datos = await reporte(tipo, `${extra}${RANGO}`);
       expect(datos).toMatchObject({ desde: '2026-10-14', hasta: '2026-10-16', periodo: '14/10/2026 – 16/10/2026' });
       comprobar(datos);
@@ -281,11 +279,11 @@ describe('reportes (RF-11, RF-12)', () => {
     // Enero de 2020: antes de que existiera cualquier insumo o movimiento.
     const VACIO = 'desde=2020-01-01&hasta=2020-01-31';
     const SIN_REGISTROS = 'Sin registros en el período';
-    const consultaVacia = (tipo) => `${tipo === 'kardex' ? `producto_id=${idDe('Pollo')}&` : ''}${VACIO}`;
+    const consultaVacia = async (tipo) => `${tipo === 'kardex' ? `producto_id=${await idDe('Pollo')}&` : ''}${VACIO}`;
     const TIPOS = ['inventario', 'kardex', 'produccion', 'mermas'];
 
     test.each(TIPOS)('%s en JSON: 200, secciones vacías y el aviso declarado una vez', async (tipo) => {
-      const datos = await reporte(tipo, consultaVacia(tipo));
+      const datos = await reporte(tipo, await consultaVacia(tipo));
       expect(datos).toMatchObject({ sin_registros: true, mensaje: SIN_REGISTROS, desde: '2020-01-01', hasta: '2020-01-31' });
       datos.secciones.forEach((s) => {
         expect(s.filas).toEqual([]);
@@ -311,7 +309,7 @@ describe('reportes (RF-11, RF-12)', () => {
     });
 
     test('kardex sin movimientos en el período: arrastra el saldo anterior en el resumen', async () => {
-      const datos = await reporte('kardex', `producto_id=${idDe('Pollo')}&desde=2026-10-26&hasta=2026-10-31`);
+      const datos = await reporte('kardex', `producto_id=${await idDe('Pollo')}&desde=2026-10-26&hasta=2026-10-31`);
       expect(datos).toMatchObject({ sin_registros: true, mensaje: SIN_REGISTROS });
       expect(datos.resumen.map((r) => r.valor)).toEqual([53, 0, 0, 53]);
     });
@@ -321,7 +319,7 @@ describe('reportes (RF-11, RF-12)', () => {
     });
 
     test.each(TIPOS)('%s en PDF: se descarga y dice "sin registros"', async (tipo) => {
-      const pdf = await descargar(admin, tipo, `${consultaVacia(tipo)}&formato=pdf`);
+      const pdf = await descargar(admin, tipo, `${await consultaVacia(tipo)}&formato=pdf`);
       expect(pdf.status).toBe(200);
       expect(pdf.headers['content-type']).toBe('application/pdf');
       expect(pdf.body.subarray(0, 5).toString()).toBe('%PDF-');
@@ -329,7 +327,7 @@ describe('reportes (RF-11, RF-12)', () => {
     });
 
     test.each(TIPOS)('%s en Excel: se descarga y cada hoja dice "sin registros"', async (tipo) => {
-      const xlsx = await descargar(admin, tipo, `${consultaVacia(tipo)}&formato=xlsx`);
+      const xlsx = await descargar(admin, tipo, `${await consultaVacia(tipo)}&formato=xlsx`);
       expect(xlsx.status).toBe(200);
       expect(xlsx.headers['content-type']).toBe(TIPO_XLSX);
       const libro = new ExcelJS.Workbook();
@@ -347,12 +345,8 @@ describe('reportes (RF-11, RF-12)', () => {
     test('totales por insumo y tipo iguales a SUM en SQL, y a la suma de sus filas', async () => {
       const mermas = await reporte('mermas', 'desde=2026-10-01&hasta=2026-10-31');
       const totales = seccion(mermas, 'totales').filas;
-      const enBd = conexion.db
-        .prepare(
-          `SELECT p.nombre AS insumo, ROUND(SUM(m.cantidad), 4) AS total
-           FROM mermas m JOIN productos p ON p.id = m.producto_id GROUP BY m.producto_id ORDER BY p.nombre`
-        )
-        .all();
+      const enBd = await conexion.todas(`SELECT p.nombre AS insumo, ROUND(SUM(m.cantidad)::numeric, 4)::float8 AS total
+           FROM mermas m JOIN productos p ON p.id = m.producto_id GROUP BY m.producto_id, p.nombre ORDER BY p.nombre`);
 
       expect(totales.map((t) => ({ insumo: t.insumo, total: t.total }))).toEqual(enBd);
       expect(totales.find((t) => t.insumo === 'Tomate')).toMatchObject({ tecnica: 0.3, factor_humano: 0.4, total: 0.7, registros: 3 });
@@ -362,7 +356,7 @@ describe('reportes (RF-11, RF-12)', () => {
         expect(suma).toBeCloseTo(t.total, 4);
       });
       // Y coincide con lo que el kardex descontó como MERMA.
-      const enKardex = conexion.db.prepare("SELECT ROUND(SUM(cantidad), 4) AS t FROM movimientos_inventario WHERE tipo = 'MERMA'").get().t;
+      const enKardex = (await conexion.una("SELECT ROUND(SUM(cantidad)::numeric, 4)::float8 AS t FROM movimientos_inventario WHERE tipo = 'MERMA'")).t;
       expect(totales.reduce((s, t) => s + t.total, 0)).toBeCloseTo(enKardex, 4);
     });
   });

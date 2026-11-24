@@ -5,7 +5,7 @@ const {
   iniciarSesionComo,
 } = require('../helpers/bdPrueba');
 
-const dirTemporal = configurarEntornoPrueba();
+configurarEntornoPrueba();
 
 const request = require('supertest');
 const createApp = require('../../src/app');
@@ -13,18 +13,18 @@ const conexion = require('../../src/db/connection');
 
 const INSUMO = { nombre: 'Harina', unidad: 'Libra', stock_minimo: 5 };
 
-const idDe = (nombre) =>
-  conexion.db.prepare('SELECT id FROM productos WHERE nombre = ?').get(nombre).id;
+const idDe = async (nombre) =>
+  (await conexion.una('SELECT id FROM productos WHERE nombre = $1', [nombre])).id;
 
 describe('permisos por rol', () => {
   let app;
 
-  beforeEach(() => {
-    reiniciarDatos(conexion.db);
+  beforeEach(async () => {
+    await reiniciarDatos();
     app = createApp();
   });
 
-  afterAll(() => limpiarEntornoPrueba(conexion.db, dirTemporal));
+  afterAll(async () => await limpiarEntornoPrueba());
 
   // Ampliar esta lista con cada módulo nuevo: TC-04 exige todos los módulos.
   describe('TC-04: Administrador accede a todos los módulos', () => {
@@ -60,10 +60,10 @@ describe('permisos por rol', () => {
   describe('matriz del módulo de insumos', () => {
     const OPERACIONES = {
       listar: (a) => a.get('/api/productos'),
-      consultar: (a) => a.get(`/api/productos/${idDe('Pollo')}`),
+      consultar: async (a) => a.get(`/api/productos/${await idDe('Pollo')}`),
       crear: (a) => a.post('/api/productos').send(INSUMO),
-      editar: (a) => a.put(`/api/productos/${idDe('Pollo')}`).send({ ...INSUMO, nombre: 'Pollo fresco' }),
-      eliminar: (a) => a.delete(`/api/productos/${idDe('Pollo')}`),
+      editar: async (a) => a.put(`/api/productos/${await idDe('Pollo')}`).send({ ...INSUMO, nombre: 'Pollo fresco' }),
+      eliminar: async (a) => a.delete(`/api/productos/${await idDe('Pollo')}`),
     };
 
     test.each([
@@ -97,14 +97,14 @@ describe('permisos por rol', () => {
     });
 
     test('un rol de solo lectura no modifica datos', async () => {
-      const antes = conexion.db.prepare('SELECT * FROM productos ORDER BY id').all();
+      const antes = await conexion.todas('SELECT * FROM productos ORDER BY id');
       const agente = await iniciarSesionComo(app, 'cocina');
 
       await OPERACIONES.crear(agente);
       await OPERACIONES.editar(agente);
       await OPERACIONES.eliminar(agente);
 
-      expect(conexion.db.prepare('SELECT * FROM productos ORDER BY id').all()).toEqual(antes);
+      expect(await conexion.todas('SELECT * FROM productos ORDER BY id')).toEqual(antes);
     });
 
     test('el permiso se revisa antes de validar los datos', async () => {

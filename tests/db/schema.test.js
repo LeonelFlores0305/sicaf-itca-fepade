@@ -2,64 +2,102 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const bcrypt = require('bcryptjs');
-const { abrirConexion } = require('../../src/db/connection');
+const {
+  BD_PRUEBA,
+  VIOLACION_UNICA,
+  VIOLACION_CHECK,
+  configurarEntornoPrueba,
+  vaciarTablas,
+  limpiarEntornoPrueba,
+} = require('../helpers/bdPrueba');
+const { erroresDeKardex } = require('../helpers/kardex');
+
+configurarEntornoPrueba();
+
+const conexion = require('../../src/db/connection');
+const { enTransaccion } = require('../../src/db/transaccion');
 const { ejecutarMigraciones } = require('../../src/db/migrate');
 const { ejecutarSeed, USUARIOS_SEED, PRODUCTOS_SEED } = require('../../src/db/seed');
 
-const contar = (db, tabla) => db.prepare(`SELECT COUNT(*) AS total FROM ${tabla}`).get().total;
+const VIOLACION_LLAVE_FORANEA = '23503';
+const VIOLACION_NOT_NULL = '23502';
 
-const insertarProducto = (db, nombre, stockActual = 0) =>
-  db
-    .prepare('INSERT INTO productos (nombre, unidad, stock_actual) VALUES (?, ?, ?)')
-    .run(nombre, 'Libra', stockActual);
+const contar = async (tabla) => (await conexion.una(`SELECT COUNT(*) AS total FROM ${tabla}`)).total;
 
-describe('capa de datos', () => {
-  let dirTemporal;
-  let db;
+const insertarProducto = (nombre, stockActual = 0) =>
+  conexion.una('INSERT INTO productos (nombre, unidad, stock_actual) VALUES ($1, $2, $3) RETURNING id', [nombre, 'Libra', stockActual]);
 
-  beforeEach(() => {
-    dirTemporal = fs.mkdtempSync(path.join(os.tmpdir(), 'sicaf-test-'));
-    db = abrirConexion(path.join(dirTemporal, 'nueva', 'carpeta', 'test.db'));
-    ejecutarMigraciones(db);
-  });
-
-  afterEach(() => {
-    db.close();
-    fs.rmSync(dirTemporal, { recursive: true, force: true });
-  });
+describe('capa de datos (PostgreSQL)', () => {
+  beforeAll(() => ejecutarMigraciones());
+  beforeEach(() => vaciarTablas());
+  afterAll(() => limpiarEntornoPrueba());
 
   describe('conexión', () => {
-    test('crea la carpeta de la BD y activa las llaves foráneas y WAL', () => {
-      expect(fs.existsSync(db.name)).toBe(true);
-      expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
-      expect(db.pragma('journal_mode', { simple: true })).toBe('wal');
+    test('trabaja en la BD de prueba, en UTC y con fechas en el formato de la API', async () => {
+      const fila = await conexion.una(
+        "SELECT current_database() AS bd, current_setting('TimeZone') AS zona, TIMESTAMPTZ '2026-11-03 01:00:00.6+00' AS instante"
+      );
+      expect(fila.bd).toBe(BD_PRUEBA);
+      expect(fila.zona).toBe('UTC');
+      // Mismo texto que guardaba SQLite con CURRENT_TIMESTAMP: public/app.js y utils/fechas.js no cambian.
+      expect(fila.instante).toBe('2026-11-03 01:00:00');
+    });
+
+    test('COUNT(*) y los ids BIGINT llegan como números, no como texto', async () => {
+      const { id } = await insertarProducto('Pollo');
+      expect(id).toBe(1);
+      expect(await contar('productos')).toBe(1);
+    });
+
+    test('normaliza a UTC aunque PostgreSQL entregue otra zona horaria', () => {
+      expect(conexion.textoUtcDeTimestamptz('2026-11-02 19:00:00-06')).toBe('2026-11-03 01:00:00');
+      expect(conexion.textoUtcDeTimestamptz('2026-11-03 01:00:00.123456+00')).toBe('2026-11-03 01:00:00');
+    });
+
+    test.each([
+      ['localhost sin SSL por defecto', { PGHOST: 'localhost' }, false],
+      ['PGSSL=true lo activa', { PGSSL: 'true' }, { rejectUnauthorized: true }],
+      [
+        'PGSSL=true con certificado propio',
+        { PGSSL: 'true', PGSSL_REJECT_UNAUTHORIZED: 'false' },
+        { rejectUnauthorized: false },
+      ],
+      ['sslmode en DATABASE_URL lo decide la URL', { DATABASE_URL: 'postgresql://u:p@db.example.com:5432/sicaf?sslmode=require' }, undefined],
+    ])('configuración del pool: %s', (caso, entorno, ssl) => {
+      const configuracion = conexion.configuracionPool(entorno);
+      expect(configuracion.ssl).toEqual(ssl);
+      expect(configuracion.options).toBe('-c timezone=UTC');
+    });
+
+    test('DATABASE_URL tiene prioridad sobre las variables PG*', () => {
+      const url = 'postgresql://postgres:secreto@localhost:5432/otra';
+      expect(conexion.configuracionPool({ DATABASE_URL: url, PGDATABASE: 'sicaf' })).toMatchObject({ connectionString: url });
     });
   });
 
   describe('restricciones', () => {
-    test('rechaza un producto con stock_actual negativo', () => {
-      expect(() => insertarProducto(db, 'Pollo', -1)).toThrow(/CHECK constraint failed/);
-      expect(contar(db, 'productos')).toBe(0);
+    test('rechaza un producto con stock_actual negativo', async () => {
+      await expect(insertarProducto('Pollo', -1)).rejects.toMatchObject({ code: VIOLACION_CHECK });
+      expect(await contar('productos')).toBe(0);
     });
 
-    test('rechaza nombres de producto repetidos sin distinguir mayúsculas', () => {
-      insertarProducto(db, 'Pollo');
-      expect(() => insertarProducto(db, 'Pollo')).toThrow(/UNIQUE constraint failed/);
-      expect(() => insertarProducto(db, 'POLLO')).toThrow(/UNIQUE constraint failed/);
-      expect(contar(db, 'productos')).toBe(1);
+    test('rechaza nombres de producto repetidos sin distinguir mayúsculas', async () => {
+      await insertarProducto('Pollo');
+      await expect(insertarProducto('Pollo')).rejects.toMatchObject({ code: VIOLACION_UNICA });
+      await expect(insertarProducto('POLLO')).rejects.toMatchObject({ code: VIOLACION_UNICA });
+      expect(await contar('productos')).toBe(1);
     });
 
-    describe('kardex y recetas (004)', () => {
+    describe('kardex y recetas', () => {
       const movimiento = (cambios = {}) => {
         const fila = { tipo: 'ENTRADA', sentido: 1, cantidad: 5, saldo_resultante: 5, ...cambios };
-        return db
-          .prepare(
-            'INSERT INTO movimientos_inventario (producto_id, tipo, sentido, cantidad, saldo_resultante) VALUES (?, ?, ?, ?, ?)'
-          )
-          .run(fila.producto_id ?? 1, fila.tipo, fila.sentido, fila.cantidad, fila.saldo_resultante);
+        return conexion.consulta(
+          'INSERT INTO movimientos_inventario (producto_id, tipo, sentido, cantidad, saldo_resultante) VALUES ($1, $2, $3, $4, $5)',
+          [fila.producto_id ?? 1, fila.tipo, fila.sentido, fila.cantidad, fila.saldo_resultante]
+        );
       };
 
-      beforeEach(() => insertarProducto(db, 'Pollo', 5));
+      beforeEach(() => insertarProducto('Pollo', 5));
 
       test.each([
         ['cantidad 0', { cantidad: 0 }],
@@ -71,165 +109,212 @@ describe('capa de datos', () => {
         ['SALIDA que suma', { tipo: 'SALIDA', sentido: 1 }],
         ['PRODUCCION que suma', { tipo: 'PRODUCCION', sentido: 1 }],
         ['MERMA que suma', { tipo: 'MERMA', sentido: 1 }],
-      ])('rechaza un movimiento con %s', (caso, cambios) => {
-        expect(() => movimiento(cambios)).toThrow(/CHECK constraint failed/);
-        expect(contar(db, 'movimientos_inventario')).toBe(0);
+      ])('rechaza un movimiento con %s', async (caso, cambios) => {
+        await expect(movimiento(cambios)).rejects.toMatchObject({ code: VIOLACION_CHECK });
+        expect(await contar('movimientos_inventario')).toBe(0);
       });
 
-      test.each([1, -1])('acepta un AJUSTE con sentido %i', (sentido) => {
-        movimiento({ tipo: 'AJUSTE', sentido });
-        expect(contar(db, 'movimientos_inventario')).toBe(1);
+      test.each([1, -1])('acepta un AJUSTE con sentido %i', async (sentido) => {
+        await movimiento({ tipo: 'AJUSTE', sentido });
+        expect(await contar('movimientos_inventario')).toBe(1);
       });
 
-      test('rechaza un movimiento de un producto inexistente', () => {
-        expect(() => movimiento({ producto_id: 999 })).toThrow(/FOREIGN KEY constraint failed/);
+      test('rechaza un movimiento de un producto inexistente', async () => {
+        await expect(movimiento({ producto_id: 999 })).rejects.toMatchObject({ code: VIOLACION_LLAVE_FORANEA });
       });
 
-      test('no permite el mismo insumo dos veces en una receta y borra ingredientes en cascada', () => {
-        const recetaId = db.prepare("INSERT INTO recetas (nombre) VALUES ('Sopa')").run().lastInsertRowid;
-        const ingrediente = db.prepare(
-          'INSERT INTO receta_ingredientes (receta_id, producto_id, cantidad_por_porcion) VALUES (?, 1, ?)'
-        );
-        ingrediente.run(recetaId, 0.5);
-        expect(() => ingrediente.run(recetaId, 0.7)).toThrow(/UNIQUE constraint failed/);
-        expect(() =>
-          db.prepare("INSERT INTO receta_ingredientes (receta_id, producto_id, cantidad_por_porcion) VALUES (?, 1, 0)").run(recetaId)
-        ).toThrow(/CHECK constraint failed/);
-        expect(() => db.prepare("INSERT INTO recetas (nombre) VALUES ('SOPA')").run()).toThrow(/UNIQUE constraint failed/);
+      test('no permite el mismo insumo dos veces en una receta y borra ingredientes en cascada', async () => {
+        const { id: recetaId } = await conexion.una("INSERT INTO recetas (nombre) VALUES ('Sopa') RETURNING id");
+        const ingrediente = (cantidad) =>
+          conexion.consulta('INSERT INTO receta_ingredientes (receta_id, producto_id, cantidad_por_porcion) VALUES ($1, 1, $2)', [
+            recetaId,
+            cantidad,
+          ]);
+        await ingrediente(0.5);
+        await expect(ingrediente(0.7)).rejects.toMatchObject({ code: VIOLACION_UNICA });
+        await expect(
+          conexion.consulta('INSERT INTO receta_ingredientes (receta_id, producto_id, cantidad_por_porcion) VALUES ($1, 1, 0)', [recetaId])
+        ).rejects.toMatchObject({ code: VIOLACION_CHECK });
+        await expect(conexion.consulta("INSERT INTO recetas (nombre) VALUES ('SOPA')")).rejects.toMatchObject({ code: VIOLACION_UNICA });
 
-        db.prepare('DELETE FROM recetas WHERE id = ?').run(recetaId);
-        expect(contar(db, 'receta_ingredientes')).toBe(0);
+        await conexion.consulta('DELETE FROM recetas WHERE id = $1', [recetaId]);
+        expect(await contar('receta_ingredientes')).toBe(0);
       });
 
-      test('producciones exige porciones enteras positivas', () => {
-        const recetaId = db.prepare("INSERT INTO recetas (nombre) VALUES ('Sopa')").run().lastInsertRowid;
-        expect(() =>
-          db.prepare('INSERT INTO producciones (receta_id, porciones) VALUES (?, 0)').run(recetaId)
-        ).toThrow(/CHECK constraint failed/);
+      test('producciones exige porciones enteras positivas', async () => {
+        const { id: recetaId } = await conexion.una("INSERT INTO recetas (nombre) VALUES ('Sopa') RETURNING id");
+        await expect(conexion.consulta('INSERT INTO producciones (receta_id, porciones) VALUES ($1, 0)', [recetaId])).rejects.toMatchObject({
+          code: VIOLACION_CHECK,
+        });
       });
     });
 
-    test.each(['GERENTE', null])('rechaza un usuario con rol %s', (rol) => {
-      const insertar = db.prepare(
-        'INSERT INTO usuarios (username, password_hash, rol) VALUES (?, ?, ?)'
-      );
-      expect(() => insertar.run('prueba', 'hash', rol)).toThrow(/constraint failed/);
-      expect(contar(db, 'usuarios')).toBe(0);
+    test.each([
+      ['GERENTE', VIOLACION_CHECK],
+      [null, VIOLACION_NOT_NULL],
+    ])('rechaza un usuario con rol %s', async (rol, codigo) => {
+      await expect(
+        conexion.consulta('INSERT INTO usuarios (username, password_hash, rol) VALUES ($1, $2, $3)', ['prueba', 'hash', rol])
+      ).rejects.toMatchObject({ code: codigo });
+      expect(await contar('usuarios')).toBe(0);
+    });
+
+    test('activo es BOOLEAN y nace en true', async () => {
+      await insertarProducto('Pollo');
+      expect(await conexion.una('SELECT activo FROM productos')).toEqual({ activo: true });
     });
   });
 
   describe('migraciones', () => {
-    test('son idempotentes y quedan registradas con nombre y fecha', () => {
-      expect(ejecutarMigraciones(db)).toEqual([]);
+    let dirTemporal;
+    beforeEach(() => {
+      dirTemporal = fs.mkdtempSync(path.join(os.tmpdir(), 'sicaf-migraciones-'));
+    });
+    afterEach(() => fs.rmSync(dirTemporal, { recursive: true, force: true }));
 
-      const registros = db
-        .prepare('SELECT nombre, aplicada_en FROM schema_migrations ORDER BY nombre')
-        .all();
-      expect(registros.map((r) => r.nombre)).toEqual([
-        '001_usuarios.sql',
-        '002_productos.sql',
-        '003_stock_inicial.sql',
-        '004_inventario_recetas.sql',
-        '005_produccion_desviacion.sql',
-        '006_mermas.sql',
-        '007_compras.sql',
-      ]);
-      registros.forEach((r) => expect(r.aplicada_en).toBeTruthy());
+    test('son idempotentes y quedan registradas con nombre y fecha', async () => {
+      expect(await ejecutarMigraciones()).toEqual([]);
+
+      const registros = await conexion.todas('SELECT nombre, aplicada_en FROM schema_migrations ORDER BY nombre');
+      expect(registros.map((r) => r.nombre)).toEqual(['001_esquema_inicial.sql']);
+      registros.forEach((r) => expect(r.aplicada_en).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/));
     });
 
-    test('003 copia el stock actual como inicial en una base que ya tenía insumos', () => {
-      const dirMigraciones = path.join(dirTemporal, 'hasta-002');
-      fs.mkdirSync(dirMigraciones);
-      ['001_usuarios.sql', '002_productos.sql'].forEach((archivo) =>
-        fs.copyFileSync(path.join(__dirname, '../../src/db/migrations', archivo), path.join(dirMigraciones, archivo))
+    test('el esquema inicial crea todas las tablas de SICAF', async () => {
+      const tablas = await conexion.todas(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name"
       );
-      const anterior = abrirConexion(path.join(dirTemporal, 'anterior.db'));
-      ejecutarMigraciones(anterior, dirMigraciones);
-      insertarProducto(anterior, 'Pollo', 42.5);
+      expect(tablas.map((t) => t.table_name)).toEqual([
+        'mermas',
+        'movimientos_inventario',
+        'produccion_detalle',
+        'producciones',
+        'productos',
+        'proveedores',
+        'receta_ingredientes',
+        'recetas',
+        'requisicion_detalle',
+        'requisiciones',
+        'schema_migrations',
+        'usuarios',
+      ]);
+    });
 
-      expect(ejecutarMigraciones(anterior)).toEqual(['003_stock_inicial.sql', '004_inventario_recetas.sql', '005_produccion_desviacion.sql', '006_mermas.sql', '007_compras.sql']);
-      expect(anterior.prepare('SELECT stock_inicial, stock_actual FROM productos').get()).toEqual({
-        stock_inicial: 42.5,
-        stock_actual: 42.5,
+    test('revierten por completo una migración que falla (DDL transaccional)', async () => {
+      fs.writeFileSync(path.join(dirTemporal, '999_falla.sql'), 'CREATE TABLE tabla_parcial (id INTEGER); SENTENCIA INVALIDA;');
+
+      await expect(ejecutarMigraciones(dirTemporal)).rejects.toThrow();
+
+      expect(await conexion.una("SELECT to_regclass('public.tabla_parcial') AS tabla")).toEqual({ tabla: null });
+      expect(await contar('schema_migrations')).toBe(1);
+    });
+  });
+
+  describe('transacciones', () => {
+    beforeEach(() => ejecutarSeed());
+
+    test('ROLLBACK deshace todo lo escrito dentro de la transacción', async () => {
+      await expect(
+        enTransaccion(async () => {
+          await conexion.consulta("UPDATE productos SET stock_actual = 1 WHERE nombre = 'Pollo'");
+          throw new Error('fallo a propósito');
+        })
+      ).rejects.toThrow('fallo a propósito');
+      expect(await conexion.una("SELECT stock_actual FROM productos WHERE nombre = 'Pollo'")).toEqual({ stock_actual: 50 });
+    });
+
+    test('una transacción anidada que falla solo revierte su SAVEPOINT', async () => {
+      await enTransaccion(async () => {
+        await conexion.consulta("UPDATE productos SET stock_minimo = 1 WHERE nombre = 'Pollo'");
+        await expect(
+          enTransaccion(async () => {
+            await conexion.consulta("UPDATE productos SET stock_minimo = 2 WHERE nombre = 'Arroz'");
+            throw new Error('falla la interna');
+          })
+        ).rejects.toThrow('falla la interna');
       });
-      expect(() =>
-        anterior.prepare('UPDATE productos SET stock_inicial = -1').run()
-      ).toThrow(/CHECK constraint failed/);
-      anterior.close();
-    });
-
-    test('004 registra el stock existente como saldo inicial del kardex', () => {
-      const dirMigraciones = path.join(dirTemporal, 'hasta-003');
-      fs.mkdirSync(dirMigraciones);
-      ['001_usuarios.sql', '002_productos.sql', '003_stock_inicial.sql'].forEach((archivo) =>
-        fs.copyFileSync(path.join(__dirname, '../../src/db/migrations', archivo), path.join(dirMigraciones, archivo))
-      );
-      const anterior = abrirConexion(path.join(dirTemporal, 'anterior-003.db'));
-      ejecutarMigraciones(anterior, dirMigraciones);
-      insertarProducto(anterior, 'Pollo', 42.5);
-      insertarProducto(anterior, 'Vacío', 0);
-
-      expect(ejecutarMigraciones(anterior)).toEqual(['004_inventario_recetas.sql', '005_produccion_desviacion.sql', '006_mermas.sql', '007_compras.sql']);
-      expect(
-        anterior.prepare('SELECT producto_id, tipo, sentido, cantidad, saldo_resultante, referencia_tipo FROM movimientos_inventario').all()
-      ).toEqual([
-        { producto_id: 1, tipo: 'ENTRADA', sentido: 1, cantidad: 42.5, saldo_resultante: 42.5, referencia_tipo: 'SALDO_INICIAL' },
+      const minimos = await conexion.todas("SELECT nombre, stock_minimo FROM productos WHERE nombre IN ('Pollo', 'Arroz') ORDER BY nombre");
+      expect(minimos).toEqual([
+        { nombre: 'Arroz', stock_minimo: 30 },
+        { nombre: 'Pollo', stock_minimo: 1 },
       ]);
-      anterior.close();
     });
+  });
 
-    test('revierten por completo una migración que falla', () => {
-      const dirMigraciones = path.join(dirTemporal, 'migraciones');
-      fs.mkdirSync(dirMigraciones);
-      fs.writeFileSync(
-        path.join(dirMigraciones, '999_falla.sql'),
-        'CREATE TABLE tabla_parcial (id INTEGER); SENTENCIA INVALIDA;'
+  // BEGIN IMMEDIATE de SQLite serializaba todo. En PostgreSQL lo garantizan los bloqueos de fila
+  // (FOR UPDATE) y el advisory lock del correlativo: aquí se prueban con peticiones simultáneas reales.
+  describe('concurrencia', () => {
+    const inventarioService = require('../../src/services/inventarioService');
+    const produccionService = require('../../src/services/produccionService');
+    const compraService = require('../../src/services/compraService');
+
+    beforeEach(() => ejecutarSeed());
+
+    const idDe = async (nombre) => (await conexion.una('SELECT id FROM productos WHERE nombre = $1', [nombre])).id;
+
+    test('salidas simultáneas nunca dejan el stock negativo ni descuadran el kardex', async () => {
+      const pollo = await idDe('Pollo'); // 50 lb
+      const resultados = await Promise.allSettled(
+        Array.from({ length: 8 }, () => inventarioService.registrarSalida({ producto_id: pollo, cantidad: 10 }, null))
       );
 
-      expect(() => ejecutarMigraciones(db, dirMigraciones)).toThrow();
+      expect(resultados.filter((r) => r.status === 'fulfilled')).toHaveLength(5);
+      resultados
+        .filter((r) => r.status === 'rejected')
+        .forEach((r) => expect(r.reason.message).toMatch(/Stock insuficiente/));
+      expect(await conexion.una('SELECT stock_actual FROM productos WHERE id = $1', [pollo])).toEqual({ stock_actual: 0 });
+      expect(await erroresDeKardex()).toEqual([]);
+    });
 
-      const tabla = db
-        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tabla_parcial'")
-        .get();
-      expect(tabla).toBeUndefined();
-      expect(contar(db, 'schema_migrations')).toBe(7);
+    test('producciones simultáneas de la misma receta no se cuelan entre la validación y el descuento', async () => {
+      const receta = await conexion.una("SELECT id FROM recetas WHERE nombre = 'Ensalada'"); // 0.05 lb de sal por porción, hay 10
+      const resultados = await Promise.allSettled(
+        Array.from({ length: 6 }, () => produccionService.registrar({ receta_id: receta.id, porciones: 40 }, null)) // 2 lb de sal cada una
+      );
+
+      expect(resultados.filter((r) => r.status === 'fulfilled')).toHaveLength(5);
+      expect((await conexion.una("SELECT stock_actual FROM productos WHERE nombre = 'Sal'")).stock_actual).toBeCloseTo(0, 4);
+      expect(await erroresDeKardex()).toEqual([]);
+    });
+
+    test('requisiciones simultáneas reciben correlativos consecutivos, sin huecos ni repetidos', async () => {
+      const proveedor = await conexion.una('SELECT id FROM proveedores ORDER BY id LIMIT 1');
+      const arroz = await idDe('Arroz');
+      const creadas = await Promise.all(
+        Array.from({ length: 6 }, () =>
+          compraService.crearRequisicion({ tipo: 'ESPECIFICA', producto_id: arroz, cantidad: 1, proveedor_id: proveedor.id }, null)
+        )
+      );
+      expect(creadas.map((r) => r.correlativo).toSorted((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
     });
   });
 
   describe('seed', () => {
-    beforeEach(() => ejecutarSeed(db));
+    beforeEach(() => ejecutarSeed());
 
-    test('registra el saldo inicial de cada insumo en el kardex y la receta Ensalada', () => {
-      const saldos = db
-        .prepare(
-          `SELECT p.nombre, m.tipo, m.cantidad, m.saldo_resultante FROM movimientos_inventario m
-           JOIN productos p ON p.id = m.producto_id ORDER BY m.id`
-        )
-        .all();
+    test('registra el saldo inicial de cada insumo en el kardex y la receta Ensalada', async () => {
+      const saldos = await conexion.todas(
+        `SELECT p.nombre, m.tipo, m.cantidad, m.saldo_resultante FROM movimientos_inventario m
+         JOIN productos p ON p.id = m.producto_id ORDER BY m.id`
+      );
       expect(saldos).toEqual(
         PRODUCTOS_SEED.map(({ nombre, stock_actual }) => ({ nombre, tipo: 'ENTRADA', cantidad: stock_actual, saldo_resultante: stock_actual }))
       );
-      expect(db.prepare('SELECT nombre FROM recetas').all()).toEqual([{ nombre: 'Ensalada' }]);
-      expect(contar(db, 'receta_ingredientes')).toBe(2);
+      expect(await conexion.todas('SELECT nombre FROM recetas')).toEqual([{ nombre: 'Ensalada' }]);
+      expect(await contar('receta_ingredientes')).toBe(2);
     });
 
-    test('carga 4 usuarios y 5 productos con los datos de referencia', () => {
-      expect(contar(db, 'usuarios')).toBe(4);
-      expect(contar(db, 'productos')).toBe(5);
+    test('carga 4 usuarios y 5 productos con los datos de referencia', async () => {
+      expect(await contar('usuarios')).toBe(4);
+      expect(await contar('productos')).toBe(5);
 
-      const productos = db
-        .prepare(
-          'SELECT nombre, unidad, stock_actual, stock_minimo, familia FROM productos ORDER BY id'
-        )
-        .all();
+      const productos = await conexion.todas('SELECT nombre, unidad, stock_actual, stock_minimo, familia FROM productos ORDER BY id');
       expect(productos).toEqual(PRODUCTOS_SEED);
     });
 
-    test('guarda las contraseñas solo como hash bcrypt', () => {
+    test('guarda las contraseñas solo como hash bcrypt', async () => {
       for (const { username, password, rol } of USUARIOS_SEED) {
-        const usuario = db
-          .prepare('SELECT password_hash, rol FROM usuarios WHERE username = ?')
-          .get(username);
+        const usuario = await conexion.una('SELECT password_hash, rol FROM usuarios WHERE username = $1', [username]);
 
         expect(usuario.rol).toBe(rol);
         expect(usuario.password_hash).not.toBe(password);
@@ -238,15 +323,14 @@ describe('capa de datos', () => {
       }
     });
 
-    test('se puede ejecutar varias veces sin duplicar ni sobrescribir datos', () => {
-      db.prepare('UPDATE productos SET stock_actual = 42 WHERE nombre = ?').run('Pollo');
+    test('se puede ejecutar varias veces sin duplicar ni sobrescribir datos', async () => {
+      await conexion.consulta('UPDATE productos SET stock_actual = 42 WHERE nombre = $1', ['Pollo']);
 
-      expect(ejecutarSeed(db)).toEqual({ usuarios: 0, productos: 0, recetas: 0, proveedores: 0 });
+      expect(await ejecutarSeed()).toEqual({ usuarios: 0, productos: 0, recetas: 0, proveedores: 0 });
 
-      expect(contar(db, 'usuarios')).toBe(4);
-      expect(contar(db, 'productos')).toBe(5);
-      const pollo = db.prepare('SELECT stock_actual FROM productos WHERE nombre = ?').get('Pollo');
-      expect(pollo.stock_actual).toBe(42);
+      expect(await contar('usuarios')).toBe(4);
+      expect(await contar('productos')).toBe(5);
+      expect(await conexion.una('SELECT stock_actual FROM productos WHERE nombre = $1', ['Pollo'])).toEqual({ stock_actual: 42 });
     });
   });
 });

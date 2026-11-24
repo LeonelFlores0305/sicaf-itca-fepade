@@ -1,35 +1,57 @@
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+require('dotenv').config({ quiet: true });
 
-// Debe llamarse antes del primer uso de conexion.db: la conexión se abre con DB_PATH.
+// Las pruebas usan su propia BD de PostgreSQL (PGDATABASE_TEST, por defecto sicaf_test) y la
+// vacían en cada reinicio. Nunca la de desarrollo: el nombre debe terminar en _test.
+const BD_PRUEBA = process.env.PGDATABASE_TEST || 'sicaf_test';
+
+function asegurarNombreDePrueba(nombre) {
+  if (!/_test$/.test(nombre ?? '')) {
+    throw new Error(`Las pruebas solo corren contra una BD cuyo nombre termine en _test (se recibió "${nombre}")`);
+  }
+}
+
+// Debe llamarse antes de la primera consulta: el pool se crea con estas variables al primer uso.
 function configurarEntornoPrueba() {
-  const dirTemporal = fs.mkdtempSync(path.join(os.tmpdir(), 'sicaf-test-'));
-  process.env.DB_PATH = path.join(dirTemporal, 'test.db');
+  asegurarNombreDePrueba(BD_PRUEBA);
+  delete process.env.DATABASE_URL; // si existiera, apuntaría a la BD de desarrollo o producción
+  process.env.PGDATABASE = BD_PRUEBA;
   process.env.JWT_SECRET = 'secreto-de-pruebas-con-mas-de-32-caracteres';
   process.env.JWT_EXPIRES_IN = '30m';
   process.env.BCRYPT_ROUNDS = '4';
-  return dirTemporal;
+  return BD_PRUEBA;
 }
 
-function reiniciarDatos(db) {
+// Hijas antes que padres; RESTART IDENTITY vuelve a empezar los ids en 1 como una BD nueva.
+const TABLAS = [
+  'requisicion_detalle',
+  'requisiciones',
+  'proveedores',
+  'mermas',
+  'produccion_detalle',
+  'producciones',
+  'receta_ingredientes',
+  'recetas',
+  'movimientos_inventario',
+  'productos',
+  'usuarios',
+];
+
+async function vaciarTablas() {
+  const { consulta, una } = require('../../src/db/connection');
+  asegurarNombreDePrueba((await una('SELECT current_database() AS nombre')).nombre);
+  await consulta(`TRUNCATE ${TABLAS.join(', ')} RESTART IDENTITY CASCADE`);
+}
+
+async function reiniciarDatos() {
   const { ejecutarMigraciones } = require('../../src/db/migrate');
   const { ejecutarSeed } = require('../../src/db/seed');
-  ejecutarMigraciones(db);
-  // Hijas antes que padres: las llaves foráneas impiden borrar en otro orden.
-  db.exec(`
-    DELETE FROM requisicion_detalle; DELETE FROM requisiciones; DELETE FROM proveedores;
-    DELETE FROM mermas;
-    DELETE FROM produccion_detalle; DELETE FROM producciones;
-    DELETE FROM receta_ingredientes; DELETE FROM recetas;
-    DELETE FROM movimientos_inventario; DELETE FROM productos; DELETE FROM usuarios;
-  `);
-  ejecutarSeed(db);
+  await ejecutarMigraciones();
+  await vaciarTablas();
+  await ejecutarSeed();
 }
 
-function limpiarEntornoPrueba(db, dirTemporal) {
-  db.close();
-  fs.rmSync(dirTemporal, { recursive: true, force: true });
+async function limpiarEntornoPrueba() {
+  await require('../../src/db/connection').cerrar();
 }
 
 async function iniciarSesionComo(app, username) {
@@ -41,4 +63,26 @@ async function iniciarSesionComo(app, username) {
   return agente;
 }
 
-module.exports = { configurarEntornoPrueba, reiniciarDatos, limpiarEntornoPrueba, iniciarSesionComo };
+// Para ayudas de petición que primero consultan la BD (async): ya no devuelven el objeto de supertest
+// encadenable, sino la respuesta. Comprueba el estado y la devuelve, como haría .expect(estado).
+function conEstado(respuesta, estado) {
+  expect(respuesta.status).toBe(estado);
+  return respuesta;
+}
+
+// SQLSTATE de PostgreSQL para probar las restricciones de la BD sin depender del idioma del mensaje.
+const VIOLACION_UNICA = '23505';
+const VIOLACION_CHECK = '23514';
+
+module.exports = {
+  BD_PRUEBA,
+  VIOLACION_UNICA,
+  VIOLACION_CHECK,
+  asegurarNombreDePrueba,
+  configurarEntornoPrueba,
+  vaciarTablas,
+  reiniciarDatos,
+  limpiarEntornoPrueba,
+  iniciarSesionComo,
+  conEstado,
+};
