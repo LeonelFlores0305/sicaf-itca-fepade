@@ -82,4 +82,16 @@ function resumenPorProductoEntre(inicio, fin, db = conexion.db) {
     .all({ inicio, fin });
 }
 
-module.exports = { registrar, buscarPorId, listarPorProducto, saldoAntesDe, listarPorProductoEntre, resumenPorProductoEntre };
+// Todos los movimientos de insumos activos en [inicio, fin): la materia prima de las tendencias del panel.
+function listarEntre(inicio, fin, db = conexion.db) {
+  return db
+    .prepare(
+      `SELECT m.producto_id, m.tipo, m.sentido, m.cantidad, m.referencia_tipo, m.fecha
+       FROM movimientos_inventario m JOIN productos p ON p.id = m.producto_id
+       WHERE p.activo = 1 AND m.fecha >= ? AND m.fecha < ?
+       ORDER BY m.fecha, m.id`
+    )
+    .all(inicio, fin);
+}
+
+module.exports = { registrar, buscarPorId, listarPorProducto, saldoAntesDe, listarPorProductoEntre, resumenPorProductoEntre, listarEntre };

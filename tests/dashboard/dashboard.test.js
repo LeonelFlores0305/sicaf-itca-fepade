@@ -11,7 +11,7 @@ const dirTemporal = configurarEntornoPrueba();
 const request = require('supertest');
 const createApp = require('../../src/app');
 const conexion = require('../../src/db/connection');
-const { diaLocal, inicioDeMesLocal } = require('../../src/utils/fechas');
+const { diaLocal, inicioDeMesLocal, sumarDias, horaLocal } = require('../../src/utils/fechas');
 
 const RUTA = '/api/dashboard';
 const idDe = (nombre) => conexion.db.prepare('SELECT id FROM productos WHERE nombre = ?').get(nombre).id;
@@ -143,18 +143,107 @@ describe('panel (RF-14)', () => {
     });
   });
 
+  describe('tendencias de 14 días (gráficos del panel)', () => {
+    const hoy = (t) => t.serie.at(-1);
+
+    test('14 días que terminan hoy; el saldo inicial del seed no cuenta como operación', async () => {
+      const { tendencias: t } = await panel();
+      expect(t).toMatchObject({ periodo: '14d', dias: 14, granularidad: 'dia' });
+      expect(t.serie).toHaveLength(14);
+      expect(t.hasta).toBe(diaLocal());
+      expect(hoy(t).fecha).toBe(diaLocal());
+      expect(t.serie.every((d) => d.entradas === 0 && d.salidas === 0 && d.porciones === 0 && d.mermas === 0)).toBe(true);
+      // Sin consumo no hay ritmo: null, no infinito ni cero.
+      expect(t.cobertura.every((c) => c.dias_cobertura === null && c.consumo_diario === 0)).toBe(true);
+      expect(t.por_receta).toEqual([]);
+    });
+
+    test('una salida cuenta en hoy y fija los días de cobertura al ritmo de la ventana', async () => {
+      await salida('Pollo', 14); // 50 → 36; consumo 14 / 14 días = 1 lb diaria
+      await admin.post('/api/inventario/entradas').send({ producto_id: idDe('Arroz'), cantidad: 5 }).expect(201);
+      const { tendencias: t } = await panel();
+      expect(hoy(t)).toMatchObject({ entradas: 1, salidas: 1 });
+      const pollo = t.cobertura.find((c) => c.nombre === 'Pollo');
+      expect(pollo.consumo_diario).toBeCloseTo(1);
+      expect(pollo.dias_cobertura).toBeCloseTo(36);
+      // Lo que se acaba primero va arriba; lo que no se consume, al final.
+      expect(t.cobertura[0].nombre).toBe('Pollo');
+      expect(t.cobertura.at(-1).dias_cobertura).toBeNull();
+    });
+
+    test('la producción suma porciones al día y a su receta, y cada ingrediente descontado es una salida', async () => {
+      await admin.post('/api/produccion').send({ receta_id: idEnsalada(), porciones: 10 }).expect(201);
+      const { tendencias: t } = await panel();
+      const ingredientes = conexion.db.prepare('SELECT COUNT(*) AS n FROM receta_ingredientes WHERE receta_id = ?').get(idEnsalada()).n;
+      expect(hoy(t)).toMatchObject({ porciones: 10, salidas: ingredientes });
+      expect(t.por_receta).toEqual([{ receta_id: idEnsalada(), receta: 'Ensalada', porciones: 10, producciones: 1 }]);
+    });
+
+    test('las mermas cuentan por día', async () => {
+      await merma(admin, 'Tomate', 'TECNICA', 1, 'Cáscaras');
+      await merma(admin, 'Tomate', 'FACTOR_HUMANO', 0.5, 'Se cayó');
+      const { tendencias: t } = await panel();
+      expect(hoy(t).mermas).toBe(2);
+    });
+  });
+
+  describe('filtro de período del panel', () => {
+    test.each([
+      ['14d', 14],
+      ['1m', 30],
+      ['2m', 60],
+      ['3m', 90],
+    ])('%s: %d días que terminan hoy, un punto por día; las mermas usan el mismo rango', async (periodo, dias) => {
+      const datos = await panel(admin, `?periodo=${periodo}`);
+      const desde = sumarDias(diaLocal(), -(dias - 1));
+      expect(datos.periodo).toBe(periodo);
+      expect(datos.tendencias).toMatchObject({ periodo, dias, desde, hasta: diaLocal(), granularidad: 'dia' });
+      expect(datos.tendencias.serie).toHaveLength(dias);
+      expect(datos.tendencias.serie[0].fecha).toBe(desde);
+      expect(datos.mermas).toMatchObject({ desde, hasta: diaLocal() });
+    });
+
+    test('hoy: 24 horas; una salida cuenta en la hora en curso y el ritmo es el del día', async () => {
+      await salida('Pollo', 5); // 50 → 45; 5 lb en 1 día = 5 diarias → 9 días
+      await merma(admin, 'Tomate', 'TECNICA', 1, 'Cáscaras');
+      const { tendencias: t, mermas } = await panel(admin, '?periodo=hoy');
+      expect(t).toMatchObject({ periodo: 'hoy', dias: 1, desde: diaLocal(), hasta: diaLocal(), granularidad: 'hora' });
+      expect(t.serie).toHaveLength(24);
+      const ahora = t.serie[horaLocal()];
+      expect(ahora).toMatchObject({ hora: horaLocal(), salidas: 2, mermas: 1 });
+      expect(t.serie.reduce((s, h) => s + h.salidas, 0)).toBe(2);
+      expect(t.cobertura.find((c) => c.nombre === 'Pollo')).toMatchObject({ consumo_diario: 5, dias_cobertura: 9 });
+      expect(mermas).toMatchObject({ desde: diaLocal(), hasta: diaLocal(), registros: 1 });
+    });
+
+    test('un movimiento de hace 20 días entra en "último mes" pero no en "14 días"', async () => {
+      await salida('Pollo', 3);
+      const haceVeinte = `${sumarDias(diaLocal(), -20)} 18:00:00`;
+      conexion.db.prepare("UPDATE movimientos_inventario SET fecha = ? WHERE tipo = 'SALIDA'").run(haceVeinte);
+      const suma = (t) => t.serie.reduce((s, d) => s + d.salidas, 0);
+      expect(suma((await panel(admin, '?periodo=14d')).tendencias)).toBe(0);
+      expect(suma((await panel(admin, '?periodo=1m')).tendencias)).toBe(1);
+    });
+
+    test('un período desconocido → 422', async () => {
+      const respuesta = await admin.get(`${RUTA}?periodo=semana`);
+      expect(respuesta.status).toBe(422);
+      expect(respuesta.body.error.details.map((d) => d.campo)).toEqual(['periodo']);
+    });
+  });
+
   describe('contenido según rol (RF-02: dashboard parcial)', () => {
     test.each([
-      ['admin', false, ['produccion', 'stock_critico', 'mermas']],
-      ['bodega', false, ['produccion', 'stock_critico', 'mermas']],
-      ['cocina', true, ['produccion', 'stock_critico']],
+      ['admin', false, ['produccion', 'stock_critico', 'mermas', 'tendencias']],
+      ['bodega', false, ['produccion', 'stock_critico', 'mermas', 'tendencias']],
+      ['cocina', true, ['produccion', 'stock_critico', 'tendencias']],
       ['caja', true, ['produccion']],
     ])('%s (parcial: %s) recibe solo %j', async (username, parcial, secciones) => {
       const datos = await panel(await iniciarSesionComo(app, username));
       expect(datos.parcial).toBe(parcial);
       expect(datos.secciones).toEqual(secciones);
       // Lo que no ve no sale del servidor: ni siquiera la clave.
-      ['produccion', 'stock_critico', 'mermas'].forEach((s) => expect(s in datos).toBe(secciones.includes(s)));
+      ['produccion', 'stock_critico', 'mermas', 'tendencias'].forEach((s) => expect(s in datos).toBe(secciones.includes(s)));
     });
 
     test('sin sesión → 401', async () => {

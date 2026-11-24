@@ -81,4 +81,36 @@ const inicioDeMesLocal = (instante = new Date()) => `${diaLocal(instante).slice(
 // 'AAAA-MM-DD' → 'DD/MM/AAAA' para títulos de reportes.
 const diaLegible = (dia) => dia.split('-').reverse().join('/');
 
-module.exports = { ZONA_HORARIA, diaLocal, inicioDeMesLocal, rangoUtcDelDia, rangoUtcEntre, diasEntre, esDiaValido, fechaHoraLocal, diaLegible };
+// Suma días de calendario a 'AAAA-MM-DD' (aritmética en UTC: no la afecta ningún cambio de horario).
+function sumarDias(dia, n) {
+  const [anio, mes, numero] = dia.split('-').map(Number);
+  return new Date(Date.UTC(anio, mes - 1, numero + n)).toISOString().slice(0, 10);
+}
+
+// '2026-11-03 01:00:00' (UTC de SQLite) → día local en que ocurrió.
+const diaLocalDeTexto = (textoUtc) => diaLocal(new Date(`${String(textoUtc).replace(' ', 'T')}Z`));
+
+// '2026-11-03 01:00:00' (UTC de SQLite) → hora local (0–23) en que ocurrió.
+function horaLocalDeTexto(textoUtc) {
+  const instante = new Date(`${String(textoUtc).replace(' ', 'T')}Z`);
+  return Number(formatoPartes.formatToParts(instante).find((p) => p.type === 'hour').value);
+}
+
+// Hora local (0–23) del instante: el panel de "Hoy" marca la hora en curso.
+const horaLocal = (instante = new Date()) => Number(formatoPartes.formatToParts(instante).find((p) => p.type === 'hour').value);
+
+module.exports = {
+  ZONA_HORARIA,
+  diaLocal,
+  inicioDeMesLocal,
+  rangoUtcDelDia,
+  rangoUtcEntre,
+  diasEntre,
+  esDiaValido,
+  fechaHoraLocal,
+  diaLegible,
+  sumarDias,
+  diaLocalDeTexto,
+  horaLocalDeTexto,
+  horaLocal,
+};
