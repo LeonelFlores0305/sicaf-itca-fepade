@@ -3,10 +3,12 @@ const {
   reiniciarDatos,
   limpiarEntornoPrueba,
   iniciarSesionComo,
+  VIOLACION_CHECK,
+  conEstado,
 } = require('../helpers/bdPrueba');
 const { esperarKardexConsistente } = require('../helpers/kardex');
 
-const dirTemporal = configurarEntornoPrueba();
+configurarEntornoPrueba();
 
 const request = require('supertest');
 const createApp = require('../../src/app');
@@ -16,45 +18,43 @@ const mermaService = require('../../src/services/mermaService');
 const { diaLocal } = require('../../src/utils/fechas');
 
 const RUTA = '/api/mermas';
-const contar = (tabla) => conexion.db.prepare(`SELECT COUNT(*) AS n FROM ${tabla}`).get().n;
-const idDe = (nombre) => conexion.db.prepare('SELECT id FROM productos WHERE nombre = ?').get(nombre).id;
-const stockDe = (nombre) =>
-  conexion.db.prepare('SELECT stock_actual FROM productos WHERE nombre = ?').get(nombre).stock_actual;
+const contar = async (tabla) => (await conexion.una(`SELECT COUNT(*) AS n FROM ${tabla}`)).n;
+const idDe = async (nombre) => (await conexion.una('SELECT id FROM productos WHERE nombre = $1', [nombre])).id;
+const stockDe = async (nombre) =>
+  (await conexion.una('SELECT stock_actual FROM productos WHERE nombre = $1', [nombre])).stock_actual;
 const camposConError = (respuesta) => respuesta.body.error.details.map((d) => d.campo);
 
 // Inserción directa, sin kardex: solo para probar los CHECK de la BD (la fila nunca llega a quedar).
-const insertarMerma = (fecha, { insumo = 'Tomate', tipo = 'TECNICA', cantidad = 1, motivo = 'Prueba' } = {}) =>
-  conexion.db
-    .prepare('INSERT INTO mermas (producto_id, tipo, cantidad, motivo, fecha) VALUES (?, ?, ?, ?, ?)')
-    .run(idDe(insumo), tipo, cantidad, motivo, fecha);
+const insertarMerma = async (fecha, { insumo = 'Tomate', tipo = 'TECNICA', cantidad = 1, motivo = 'Prueba' } = {}) =>
+  await conexion.consulta('INSERT INTO mermas (producto_id, tipo, cantidad, motivo, fecha) VALUES ($1, $2, $3, $4, $5)', [await idDe(insumo), tipo, cantidad, motivo, fecha]);
 
 // Merma con fecha fija (UTC) para probar el filtro. Pasa por el servicio real (merma + movimiento
 // MERMA en una transacción) y luego se fechan ambos: así el kardex sigue cuadrando.
-function registrarMermaEn(fecha, { insumo = 'Tomate', tipo = 'TECNICA', cantidad = 1, motivo = 'Prueba' } = {}) {
-  const { merma, movimiento } = mermaService.registrar({ producto_id: idDe(insumo), tipo, cantidad, motivo }, null);
-  conexion.db.prepare('UPDATE mermas SET fecha = ? WHERE id = ?').run(fecha, merma.id);
-  conexion.db.prepare('UPDATE movimientos_inventario SET fecha = ? WHERE id = ?').run(fecha, movimiento.id);
+async function registrarMermaEn(fecha, { insumo = 'Tomate', tipo = 'TECNICA', cantidad = 1, motivo = 'Prueba' } = {}) {
+  const { merma, movimiento } = await mermaService.registrar({ producto_id: await idDe(insumo), tipo, cantidad, motivo }, null);
+  await conexion.consulta('UPDATE mermas SET fecha = $1 WHERE id = $2', [fecha, merma.id]);
+  await conexion.consulta('UPDATE movimientos_inventario SET fecha = $1 WHERE id = $2', [fecha, movimiento.id]);
 }
 
 describe('mermas (RF-09, RF-10)', () => {
   let app;
   let cocina;
 
-  const registrar = (agente, cambios = {}) =>
-    agente.post(RUTA).send({ producto_id: idDe('Tomate'), tipo: 'TECNICA', cantidad: 1.5, motivo: 'Cáscaras y recortes', ...cambios });
+  const registrar = async (agente, cambios = {}) =>
+    agente.post(RUTA).send({ producto_id: await idDe('Tomate'), tipo: 'TECNICA', cantidad: 1.5, motivo: 'Cáscaras y recortes', ...cambios });
 
   beforeEach(async () => {
-    reiniciarDatos(conexion.db);
+    await reiniciarDatos();
     app = createApp();
     cocina = await iniciarSesionComo(app, 'cocina');
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     jest.restoreAllMocks();
-    esperarKardexConsistente(conexion.db);
+    await esperarKardexConsistente();
   });
 
-  afterAll(() => limpiarEntornoPrueba(conexion.db, dirTemporal));
+  afterAll(async () => await limpiarEntornoPrueba());
 
   describe('TC-19: merma técnica (cáscaras) descuenta inventario', () => {
     test('1.5 lb de Tomate → stock 38.5, merma y movimiento MERMA vinculado', async () => {
@@ -71,7 +71,7 @@ describe('mermas (RF-09, RF-10)', () => {
       });
       expect(respuesta.body.merma.fecha).toBeTruthy();
       expect(respuesta.body.producto).toMatchObject({ nombre: 'Tomate', stock_actual: 38.5 });
-      expect(stockDe('Tomate')).toBe(38.5);
+      expect(await stockDe('Tomate')).toBe(38.5);
 
       expect(respuesta.body.movimiento).toMatchObject({
         tipo: 'MERMA',
@@ -88,17 +88,17 @@ describe('mermas (RF-09, RF-10)', () => {
 
   describe('TC-20: merma por factor humano (derrame) descuenta inventario', () => {
     test('0.5 L de Aceite derramado → stock 19.5 y kardex con la merma', async () => {
-      const { body } = await registrar(cocina, {
-        producto_id: idDe('Aceite'),
+      const { body } = conEstado(await registrar(cocina, {
+        producto_id: await idDe('Aceite'),
         tipo: 'FACTOR_HUMANO',
         cantidad: 0.5,
         motivo: 'Derrame al servir',
-      }).expect(201);
+      }), 201);
 
       expect(body.merma).toMatchObject({ tipo: 'FACTOR_HUMANO', insumo: 'Aceite', unidad: 'Litro' });
-      expect(stockDe('Aceite')).toBe(19.5);
+      expect(await stockDe('Aceite')).toBe(19.5);
 
-      const kardex = await cocina.get(`/api/inventario/kardex/${idDe('Aceite')}`).expect(200);
+      const kardex = await cocina.get(`/api/inventario/kardex/${await idDe('Aceite')}`).expect(200);
       expect(kardex.body.movimientos.at(-1)).toMatchObject({
         tipo: 'MERMA',
         saldo_resultante: 19.5,
@@ -107,31 +107,31 @@ describe('mermas (RF-09, RF-10)', () => {
     });
 
     test('la merma deja el insumo en alerta si llega al mínimo', async () => {
-      const { body } = await registrar(cocina, { producto_id: idDe('Sal'), cantidad: 7 }).expect(201);
+      const { body } = conEstado(await registrar(cocina, { producto_id: await idDe('Sal'), cantidad: 7 }), 201);
       expect(body.producto).toMatchObject({ stock_actual: 3, en_alerta: true });
     });
   });
 
   describe('integridad (RNF-03)', () => {
     test('una merma mayor al stock se rechaza: ni merma, ni movimiento, ni descuento', async () => {
-      const antes = { mermas: contar('mermas'), movimientos: contar('movimientos_inventario') };
+      const antes = { mermas: await contar('mermas'), movimientos: await contar('movimientos_inventario') };
 
       const respuesta = await registrar(cocina, { cantidad: 40.01 });
 
       expect(respuesta.status).toBe(409);
       expect(respuesta.body.error.code).toBe('STOCK_INSUFICIENTE');
       expect(respuesta.body.error.details).toEqual([
-        { producto_id: idDe('Tomate'), insumo: 'Tomate', unidad: 'Libra', requerido: 40.01, disponible: 40 },
+        { producto_id: await idDe('Tomate'), insumo: 'Tomate', unidad: 'Libra', requerido: 40.01, disponible: 40 },
       ]);
-      expect(stockDe('Tomate')).toBe(40);
+      expect(await stockDe('Tomate')).toBe(40);
       // La fila de la merma se insertó antes del descuento: el ROLLBACK también la deshace.
-      expect(contar('mermas')).toBe(antes.mermas);
-      expect(contar('movimientos_inventario')).toBe(antes.movimientos);
+      expect(await contar('mermas')).toBe(antes.mermas);
+      expect(await contar('movimientos_inventario')).toBe(antes.movimientos);
     });
 
     test('puede mermar exactamente todo el stock', async () => {
-      await registrar(cocina, { cantidad: 40 }).expect(201);
-      expect(stockDe('Tomate')).toBe(0);
+      conEstado(await registrar(cocina, { cantidad: 40 }), 201);
+      expect(await stockDe('Tomate')).toBe(0);
     });
 
     test('si el descuento falla, la merma no queda registrada', async () => {
@@ -141,14 +141,14 @@ describe('mermas (RF-09, RF-10)', () => {
       });
 
       expect((await registrar(cocina)).status).toBe(500);
-      expect(contar('mermas')).toBe(0);
-      expect(stockDe('Tomate')).toBe(40);
+      expect(await contar('mermas')).toBe(0);
+      expect(await stockDe('Tomate')).toBe(40);
     });
 
-    test('la BD rechaza tipos, cantidades y motivos inválidos aunque se salte la API', () => {
-      expect(() => insertarMerma('2026-11-01 12:00:00', { tipo: 'ROBO' })).toThrow(/CHECK constraint failed/);
-      expect(() => insertarMerma('2026-11-01 12:00:00', { cantidad: 0 })).toThrow(/CHECK constraint failed/);
-      expect(() => insertarMerma('2026-11-01 12:00:00', { motivo: '   ' })).toThrow(/CHECK constraint failed/);
+    test('la BD rechaza tipos, cantidades y motivos inválidos aunque se salte la API', async () => {
+      await expect(insertarMerma('2026-11-01 12:00:00', { tipo: 'ROBO' })).rejects.toMatchObject({ code: VIOLACION_CHECK });
+      await expect(insertarMerma('2026-11-01 12:00:00', { cantidad: 0 })).rejects.toMatchObject({ code: VIOLACION_CHECK });
+      await expect(insertarMerma('2026-11-01 12:00:00', { motivo: '   ' })).rejects.toMatchObject({ code: VIOLACION_CHECK });
     });
   });
 
@@ -167,25 +167,25 @@ describe('mermas (RF-09, RF-10)', () => {
       const respuesta = await registrar(cocina, cambios);
       expect(respuesta.status).toBe(422);
       expect(camposConError(respuesta)).toContain(campo);
-      expect(contar('mermas')).toBe(0);
-      expect(stockDe('Tomate')).toBe(40);
+      expect(await contar('mermas')).toBe(0);
+      expect(await stockDe('Tomate')).toBe(40);
     });
 
     test('insumo inexistente → 404 y no queda la merma', async () => {
       const respuesta = await registrar(cocina, { producto_id: 9999 });
       expect(respuesta.status).toBe(404);
-      expect(contar('mermas')).toBe(0);
+      expect(await contar('mermas')).toBe(0);
     });
   });
 
   describe('TC-21: historial por rango de fechas (inclusivo)', () => {
     // Fechas en UTC; Santa Tecla es UTC−6. El día local 1-nov va de 06:00 del 1 a 06:00 del 2 (UTC).
-    beforeEach(() => {
-      registrarMermaEn('2026-11-01 05:59:59', { motivo: '31-oct 23:59' });
-      registrarMermaEn('2026-11-01 06:00:00', { motivo: '01-nov 00:00' });
-      registrarMermaEn('2026-11-02 18:00:00', { motivo: '02-nov 12:00', tipo: 'FACTOR_HUMANO', insumo: 'Aceite', cantidad: 0.25 });
-      registrarMermaEn('2026-11-03 05:59:59', { motivo: '02-nov 23:59', cantidad: 2.5 });
-      registrarMermaEn('2026-11-03 06:00:00', { motivo: '03-nov 00:00' });
+    beforeEach(async () => {
+      await registrarMermaEn('2026-11-01 05:59:59', { motivo: '31-oct 23:59' });
+      await registrarMermaEn('2026-11-01 06:00:00', { motivo: '01-nov 00:00' });
+      await registrarMermaEn('2026-11-02 18:00:00', { motivo: '02-nov 12:00', tipo: 'FACTOR_HUMANO', insumo: 'Aceite', cantidad: 0.25 });
+      await registrarMermaEn('2026-11-03 05:59:59', { motivo: '02-nov 23:59', cantidad: 2.5 });
+      await registrarMermaEn('2026-11-03 06:00:00', { motivo: '03-nov 00:00' });
     });
 
     test('desde 01-nov hasta 02-nov incluye ambos días completos y nada más', async () => {
@@ -213,9 +213,7 @@ describe('mermas (RF-09, RF-10)', () => {
         expect.objectContaining({ insumo: 'Aceite', tecnica: 0, factor_humano: 0.25, total: 0.25, registros: 1 }),
         expect.objectContaining({ insumo: 'Tomate', tecnica: 3.5, factor_humano: 0, total: 3.5, registros: 2 }),
       ]);
-      const enBd = conexion.db
-        .prepare("SELECT ROUND(SUM(cantidad), 4) AS total FROM mermas WHERE fecha >= '2026-11-01 06:00:00' AND fecha < '2026-11-03 06:00:00'")
-        .get().total;
+      const enBd = (await conexion.una("SELECT ROUND(SUM(cantidad)::numeric, 4)::float8 AS total FROM mermas WHERE fecha >= '2026-11-01 06:00:00' AND fecha < '2026-11-03 06:00:00'")).total;
       expect(body.totales_por_insumo.reduce((t, f) => t + f.total, 0)).toBeCloseTo(enBd, 4);
     });
 
@@ -239,7 +237,7 @@ describe('mermas (RF-09, RF-10)', () => {
   describe('filtro por defecto', () => {
     // Fuera del bloque de TC-21: sus mermas de prueba caen en fechas fijas que pueden ser "hoy".
     test('sin fechas consulta hoy', async () => {
-      await registrar(cocina).expect(201);
+      conEstado(await registrar(cocina), 201);
       const { body } = await cocina.get(RUTA).expect(200);
       expect(body).toMatchObject({ desde: diaLocal(), hasta: diaLocal(), total: 1 });
     });
@@ -261,7 +259,7 @@ describe('mermas (RF-09, RF-10)', () => {
 
   describe('permisos del módulo (RF-02: mermas)', () => {
     const OPERACIONES = {
-      registrar: (a) => a.post(RUTA).send({ producto_id: idDe('Tomate'), tipo: 'TECNICA', cantidad: 1, motivo: 'Recortes' }),
+      registrar: async (a) => a.post(RUTA).send({ producto_id: await idDe('Tomate'), tipo: 'TECNICA', cantidad: 1, motivo: 'Recortes' }),
       historial: (a) => a.get(RUTA),
     };
 
@@ -277,7 +275,7 @@ describe('mermas (RF-09, RF-10)', () => {
     ])('%s → %s responde %i', async (username, operacion, esperado) => {
       const agente = await iniciarSesionComo(app, username);
       expect((await OPERACIONES[operacion](agente)).status).toBe(esperado);
-      if (esperado === 403) expect(stockDe('Tomate')).toBe(40);
+      if (esperado === 403) expect(await stockDe('Tomate')).toBe(40);
     });
 
     test.each(Object.keys(OPERACIONES))('%s sin sesión → 401', async (operacion) => {

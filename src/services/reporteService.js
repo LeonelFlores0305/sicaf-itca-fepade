@@ -33,10 +33,9 @@ function encabezado(tipo, titulo, { desde, hasta }, usuario, subtitulo = null) {
 }
 
 // Existencias al cierre del período, con lo que entró y salió en él.
-function inventario(filtro, usuario) {
+async function inventario(filtro, usuario) {
   const { inicio, fin } = rangoUtcEntre(filtro.desde, filtro.hasta);
-  const filas = movimientoModel
-    .resumenPorProductoEntre(inicio, fin)
+  const filas = (await movimientoModel.resumenPorProductoEntre(inicio, fin))
     .map((fila) => ({ ...fila, estado: fila.saldo_final <= fila.stock_minimo ? 'Bajo mínimo' : 'Suficiente' }))
     .toSorted(porNombre('insumo'));
 
@@ -68,16 +67,16 @@ function inventario(filtro, usuario) {
 }
 
 // Kardex de un insumo (RF-04) en el período, con su saldo anterior y final.
-function kardex(filtro, usuario) {
+async function kardex(filtro, usuario) {
   if (!filtro.producto_id) {
     throw new ValidationError([{ campo: 'producto_id', mensaje: 'Elige el insumo del kardex' }]);
   }
-  const producto = productoModel.buscarActivoPorId(filtro.producto_id);
+  const producto = await productoModel.buscarActivoPorId(filtro.producto_id);
   if (!producto) throw new NotFoundError('Insumo no encontrado');
 
   const { inicio, fin } = rangoUtcEntre(filtro.desde, filtro.hasta);
-  const saldoInicial = movimientoModel.saldoAntesDe(producto.id, inicio);
-  const filas = movimientoModel.listarPorProductoEntre(producto.id, inicio, fin).map((m) => ({
+  const saldoInicial = await movimientoModel.saldoAntesDe(producto.id, inicio);
+  const filas = (await movimientoModel.listarPorProductoEntre(producto.id, inicio, fin)).map((m) => ({
     fecha: m.fecha,
     movimiento: TIPOS_MOVIMIENTO[m.tipo] ?? m.tipo,
     entrada: m.sentido === 1 ? m.cantidad : null,
@@ -119,10 +118,9 @@ function kardex(filtro, usuario) {
 }
 
 // Producciones del período y el consumo total de cada insumo, teórico contra real (RF-07, RF-08).
-function produccion(filtro, usuario) {
+async function produccion(filtro, usuario) {
   const { inicio, fin } = rangoUtcEntre(filtro.desde, filtro.hasta);
-  const producciones = produccionModel
-    .listarEntre(inicio, fin)
+  const producciones = (await produccionModel.listarEntre(inicio, fin))
     .toReversed()
     .map((p) => ({
       fecha: p.fecha,
@@ -131,8 +129,7 @@ function produccion(filtro, usuario) {
       usuario: p.usuario ?? 'Sistema',
       ingredientes_con_diferencia: p.ingredientes_con_diferencia,
     }));
-  const consumo = produccionModel
-    .consumoPorInsumoEntre(inicio, fin)
+  const consumo = (await produccionModel.consumoPorInsumoEntre(inicio, fin))
     .map((c) => ({ ...c, desviacion_pct: c.cantidad_teorica ? Math.round((c.diferencia / c.cantidad_teorica) * 10000) / 100 + 0 : 0 }))
     .toSorted(porNombre('insumo'));
 
@@ -175,9 +172,9 @@ function produccion(filtro, usuario) {
 }
 
 // Mermas del período (RF-10) con totales por insumo, calculados en SQL (TC-26).
-function mermas(filtro, usuario) {
+async function mermas(filtro, usuario) {
   const { inicio, fin } = rangoUtcEntre(filtro.desde, filtro.hasta);
-  const filas = mermaModel.listarEntre(inicio, fin).map((m) => ({
+  const filas = (await mermaModel.listarEntre(inicio, fin)).map((m) => ({
     fecha: m.fecha,
     tipo: TIPOS_MERMA[m.tipo],
     insumo: m.insumo,
@@ -186,7 +183,7 @@ function mermas(filtro, usuario) {
     motivo: m.motivo,
     usuario: m.usuario ?? 'Sistema',
   }));
-  const totales = mermaModel.totalesEntre(inicio, fin).toSorted(porNombre('insumo'));
+  const totales = (await mermaModel.totalesEntre(inicio, fin)).toSorted(porNombre('insumo'));
 
   return {
     ...encabezado('mermas', 'Reporte de mermas', filtro, usuario),
@@ -234,10 +231,10 @@ const TIPOS_REPORTE = Object.keys(REPORTES);
 
 // TC-25: un período sin datos no es un error. El reporte lo declara una sola vez, con el mismo
 // mensaje que el historial de mermas, para que la API y la pantalla no tengan que deducirlo.
-function generar(tipo, filtro, usuario) {
+async function generar(tipo, filtro, usuario) {
   const armar = REPORTES[tipo];
   if (!armar) throw new NotFoundError('Reporte no encontrado');
-  const reporte = armar(filtro, usuario);
+  const reporte = await armar(filtro, usuario);
   const sinRegistros = reporte.secciones.every((s) => s.filas.length === 0);
   return { ...reporte, sin_registros: sinRegistros, mensaje: sinRegistros ? SIN_REGISTROS : null };
 }

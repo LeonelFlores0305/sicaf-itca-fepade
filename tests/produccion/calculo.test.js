@@ -102,11 +102,11 @@ describe('TC-17: insumos insuficientes', () => {
 
 describe('día local de la cafetería (TC-18)', () => {
   test('el día de Santa Tecla (UTC−6) va de 06:00 a 06:00 UTC', () => {
-    expect(rangoUtcDelDia('2026-11-02')).toEqual({ inicio: '2026-11-02 06:00:00', fin: '2026-11-03 06:00:00' });
+    expect(rangoUtcDelDia('2026-11-02')).toEqual({ inicio: '2026-11-02 06:00:00+00', fin: '2026-11-03 06:00:00+00' });
   });
 
   test('cruza fin de mes y de año', () => {
-    expect(rangoUtcDelDia('2026-12-31')).toEqual({ inicio: '2026-12-31 06:00:00', fin: '2027-01-01 06:00:00' });
+    expect(rangoUtcDelDia('2026-12-31')).toEqual({ inicio: '2026-12-31 06:00:00+00', fin: '2027-01-01 06:00:00+00' });
   });
 
   test('una producción a las 7 p. m. locales (01:00 UTC del día siguiente) es del día local', () => {

@@ -1,21 +1,15 @@
-const conexion = require('../db/connection');
+const { una, todas } = require('../db/connection');
 
-function buscarPorUsername(username, db = conexion.db) {
-  return db
-    .prepare('SELECT id, username, password_hash, rol, activo FROM usuarios WHERE username = ?')
-    .get(username);
+function buscarPorUsername(username) {
+  return una('SELECT id, username, password_hash, rol, activo FROM usuarios WHERE username = $1', [username]);
 }
 
-function buscarPorId(id, db = conexion.db) {
-  return db
-    .prepare('SELECT id, username, password_hash, rol, activo FROM usuarios WHERE id = ?')
-    .get(id);
+function buscarPorId(id) {
+  return una('SELECT id, username, password_hash, rol, activo FROM usuarios WHERE id = $1', [id]);
 }
 
-function listar(db = conexion.db) {
-  return db
-    .prepare('SELECT id, username, rol, activo, creado_en FROM usuarios ORDER BY username')
-    .all();
+function listar() {
+  return todas('SELECT id, username, rol, activo, creado_en FROM usuarios ORDER BY username');
 }
 
 module.exports = { buscarPorUsername, buscarPorId, listar };
