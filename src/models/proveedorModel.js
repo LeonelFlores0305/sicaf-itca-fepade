@@ -1,23 +1,23 @@
-const conexion = require('../db/connection');
+const { una, todas } = require('../db/connection');
 
 const COLUMNAS = 'id, nombre, creado_en';
 
-function listarActivos(db = conexion.db) {
-  return db.prepare(`SELECT ${COLUMNAS} FROM proveedores WHERE activo = 1 ORDER BY nombre`).all();
+function listarActivos() {
+  return todas(`SELECT ${COLUMNAS} FROM proveedores WHERE activo ORDER BY nombre`);
 }
 
-function buscarActivoPorId(id, db = conexion.db) {
-  return db.prepare(`SELECT ${COLUMNAS} FROM proveedores WHERE id = ? AND activo = 1`).get(id);
+function buscarActivoPorId(id) {
+  return una(`SELECT ${COLUMNAS} FROM proveedores WHERE id = $1 AND activo`, [id]);
 }
 
-// Incluye los inactivos: su nombre sigue ocupando la restricción UNIQUE.
-function listarNombres(db = conexion.db) {
-  return db.prepare('SELECT id, nombre FROM proveedores').all();
+// Incluye los inactivos: su nombre sigue ocupando el índice único.
+function listarNombres() {
+  return todas('SELECT id, nombre FROM proveedores');
 }
 
-function crear({ nombre }, db = conexion.db) {
-  const { lastInsertRowid } = db.prepare('INSERT INTO proveedores (nombre) VALUES (?)').run(nombre);
-  return Number(lastInsertRowid);
+async function crear({ nombre }) {
+  const { id } = await una('INSERT INTO proveedores (nombre) VALUES ($1) RETURNING id', [nombre]);
+  return id;
 }
 
 module.exports = { listarActivos, buscarActivoPorId, listarNombres, crear };

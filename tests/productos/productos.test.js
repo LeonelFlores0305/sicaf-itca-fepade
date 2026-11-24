@@ -5,7 +5,7 @@ const {
   iniciarSesionComo,
 } = require('../helpers/bdPrueba');
 
-const dirTemporal = configurarEntornoPrueba();
+configurarEntornoPrueba();
 
 const createApp = require('../../src/app');
 const conexion = require('../../src/db/connection');
@@ -20,21 +20,21 @@ const VALIDO = {
   stock_minimo: 5,
 };
 
-const filaDe = (id) => conexion.db.prepare('SELECT * FROM productos WHERE id = ?').get(id);
-const idDe = (nombre) =>
-  conexion.db.prepare('SELECT id FROM productos WHERE nombre = ?').get(nombre).id;
-const contar = () => conexion.db.prepare('SELECT COUNT(*) AS total FROM productos').get().total;
+const filaDe = async (id) => await conexion.una('SELECT * FROM productos WHERE id = $1', [id]);
+const idDe = async (nombre) =>
+  (await conexion.una('SELECT id FROM productos WHERE nombre = $1', [nombre])).id;
+const contar = async () => (await conexion.una('SELECT COUNT(*) AS total FROM productos')).total;
 const camposConError = (respuesta) => respuesta.body.error.details.map((d) => d.campo);
 
 describe('CRUD de insumos (RF-03)', () => {
   let agente;
 
   beforeEach(async () => {
-    reiniciarDatos(conexion.db);
+    await reiniciarDatos();
     agente = await iniciarSesionComo(createApp(), 'bodega');
   });
 
-  afterAll(() => limpiarEntornoPrueba(conexion.db, dirTemporal));
+  afterAll(async () => await limpiarEntornoPrueba());
 
   describe('TC-06: crear insumo con datos válidos', () => {
     test('responde 201 y el insumo aparece en la lista', async () => {
@@ -93,7 +93,7 @@ describe('CRUD de insumos (RF-03)', () => {
 
       expect(respuesta.status).toBe(201);
       expect(respuesta.body.producto.nombre).toBe(nombre);
-      expect(contar()).toBe(PRODUCTOS_SEED.length + 1);
+      expect(await contar()).toBe(PRODUCTOS_SEED.length + 1);
     });
   });
 
@@ -120,7 +120,7 @@ describe('CRUD de insumos (RF-03)', () => {
       expect(respuesta.status).toBe(422);
       expect(respuesta.body.error.code).toBe('VALIDACION');
       expect(camposConError(respuesta)).toContain(campo);
-      expect(contar()).toBe(PRODUCTOS_SEED.length);
+      expect(await contar()).toBe(PRODUCTOS_SEED.length);
     });
 
     test('explica en español que falta el nombre', async () => {
@@ -151,7 +151,7 @@ describe('CRUD de insumos (RF-03)', () => {
 
       expect(respuesta.status).toBe(409);
       expect(camposConError(respuesta)).toEqual(['nombre']);
-      expect(contar()).toBe(PRODUCTOS_SEED.length);
+      expect(await contar()).toBe(PRODUCTOS_SEED.length);
     });
 
     test('detecta nombres repetidos con ñ y tildes en otras mayúsculas', async () => {
@@ -166,7 +166,7 @@ describe('CRUD de insumos (RF-03)', () => {
 
   describe('TC-08: editar insumo existente', () => {
     test('el cambio se refleja de inmediato en el listado y la consulta', async () => {
-      const id = idDe('Pollo');
+      const id = await idDe('Pollo');
       const cambios = { nombre: 'Pollo entero', unidad: 'Kilogramo', familia: 'Aves', stock_minimo: 20 };
 
       const respuesta = await agente.put(`${RUTA}/${id}`).send(cambios);
@@ -182,7 +182,7 @@ describe('CRUD de insumos (RF-03)', () => {
     });
 
     test('no cambia el stock actual', async () => {
-      const id = idDe('Pollo');
+      const id = await idDe('Pollo');
       const respuesta = await agente
         .put(`${RUTA}/${id}`)
         .send({ nombre: 'Pollo', unidad: 'Libra', stock_minimo: 1 });
@@ -192,13 +192,13 @@ describe('CRUD de insumos (RF-03)', () => {
     });
 
     test('rechaza stock_actual al editar', async () => {
-      const id = idDe('Pollo');
+      const id = await idDe('Pollo');
       const respuesta = await agente
         .put(`${RUTA}/${id}`)
         .send({ nombre: 'Pollo', unidad: 'Libra', stock_minimo: 1, stock_actual: 999 });
 
       expect(respuesta.status).toBe(422);
-      expect(filaDe(id).stock_actual).toBe(50);
+      expect((await filaDe(id)).stock_actual).toBe(50);
     });
   });
 
@@ -212,21 +212,21 @@ describe('CRUD de insumos (RF-03)', () => {
 
     test('al crear, el stock inicial queda guardado', async () => {
       const { body } = await agente.post(RUTA).send(VALIDO).expect(201);
-      expect(filaDe(body.producto.id)).toMatchObject({ stock_inicial: 25, stock_actual: 25 });
+      expect(await filaDe(body.producto.id)).toMatchObject({ stock_inicial: 25, stock_actual: 25 });
     });
 
     test('se guarda y el stock actual se mueve lo mismo', async () => {
-      const id = idDe('Pollo');
+      const id = await idDe('Pollo');
       const respuesta = await agente.put(`${RUTA}/${id}`).send({ ...POLLO, stock_inicial: 62.5 });
 
       expect(respuesta.status).toBe(200);
       expect(respuesta.body.producto).toMatchObject({ stock_inicial: 62.5, stock_actual: 62.5 });
-      expect(filaDe(id)).toMatchObject({ stock_inicial: 62.5, stock_actual: 62.5 });
+      expect(await filaDe(id)).toMatchObject({ stock_inicial: 62.5, stock_actual: 62.5 });
     });
 
     test('conserva lo que el saldo ya se movió desde el inicial', async () => {
-      const id = idDe('Pollo');
-      conexion.db.prepare('UPDATE productos SET stock_actual = 30 WHERE id = ?').run(id);
+      const id = await idDe('Pollo');
+      await conexion.consulta('UPDATE productos SET stock_actual = 30 WHERE id = $1', [id]);
 
       const { body } = await agente.put(`${RUTA}/${id}`).send({ ...POLLO, stock_inicial: 45 }).expect(200);
 
@@ -234,8 +234,8 @@ describe('CRUD de insumos (RF-03)', () => {
     });
 
     test('redondea a 4 decimales sin arrastrar error de punto flotante', async () => {
-      const id = idDe('Pollo');
-      conexion.db.prepare('UPDATE productos SET stock_inicial = 0.3, stock_actual = 0.3 WHERE id = ?').run(id);
+      const id = await idDe('Pollo');
+      await conexion.consulta('UPDATE productos SET stock_inicial = 0.3, stock_actual = 0.3 WHERE id = $1', [id]);
 
       const { body } = await agente.put(`${RUTA}/${id}`).send({ ...POLLO, stock_inicial: 0.1 }).expect(200);
 
@@ -243,14 +243,14 @@ describe('CRUD de insumos (RF-03)', () => {
     });
 
     test('rechaza una corrección que dejaría el stock actual en negativo', async () => {
-      const id = idDe('Pollo');
-      conexion.db.prepare('UPDATE productos SET stock_actual = 10 WHERE id = ?').run(id);
+      const id = await idDe('Pollo');
+      await conexion.consulta('UPDATE productos SET stock_actual = 10 WHERE id = $1', [id]);
 
       const respuesta = await agente.put(`${RUTA}/${id}`).send({ ...POLLO, stock_minimo: 1, stock_inicial: 20 });
 
       expect(respuesta.status).toBe(409);
       expect(camposConError(respuesta)).toEqual(['stock_inicial']);
-      expect(filaDe(id)).toMatchObject({ stock_inicial: 50, stock_actual: 10, stock_minimo: 15 });
+      expect(await filaDe(id)).toMatchObject({ stock_inicial: 50, stock_actual: 10, stock_minimo: 15 });
     });
 
     test.each([
@@ -260,24 +260,24 @@ describe('CRUD de insumos (RF-03)', () => {
       ['nulo', null],
       ['mayor al máximo', 1_000_001],
     ])('rechaza con 422 un stock inicial %s', async (_caso, valor) => {
-      const id = idDe('Pollo');
+      const id = await idDe('Pollo');
       const respuesta = await agente.put(`${RUTA}/${id}`).send({ ...POLLO, stock_inicial: valor });
 
       expect(respuesta.status).toBe(422);
       expect(camposConError(respuesta)).toEqual(['stock_inicial']);
-      expect(filaDe(id)).toMatchObject({ stock_inicial: 50, stock_actual: 50 });
+      expect(await filaDe(id)).toMatchObject({ stock_inicial: 50, stock_actual: 50 });
     });
 
     test('un rol de solo lectura no puede corregirlo', async () => {
       const cocina = await iniciarSesionComo(createApp(), 'cocina');
-      const id = idDe('Pollo');
+      const id = await idDe('Pollo');
 
       expect((await cocina.put(`${RUTA}/${id}`).send({ ...POLLO, stock_inicial: 1 })).status).toBe(403);
-      expect(filaDe(id).stock_inicial).toBe(50);
+      expect((await filaDe(id)).stock_inicial).toBe(50);
     });
 
     test('PUT reemplaza: una familia omitida queda vacía', async () => {
-      const id = idDe('Pollo');
+      const id = await idDe('Pollo');
       const { body } = await agente
         .put(`${RUTA}/${id}`)
         .send({ nombre: 'Pollo', unidad: 'Libra', stock_minimo: 15 });
@@ -286,7 +286,7 @@ describe('CRUD de insumos (RF-03)', () => {
     });
 
     test('puede conservar su nombre o cambiar solo las mayúsculas', async () => {
-      const id = idDe('Pollo');
+      const id = await idDe('Pollo');
       const base = { unidad: 'Libra', stock_minimo: 15 };
 
       expect((await agente.put(`${RUTA}/${id}`).send({ ...base, nombre: 'Pollo' })).status).toBe(200);
@@ -297,22 +297,22 @@ describe('CRUD de insumos (RF-03)', () => {
     });
 
     test('no puede usar el nombre de otro insumo', async () => {
-      const id = idDe('Pollo');
+      const id = await idDe('Pollo');
       const respuesta = await agente
         .put(`${RUTA}/${id}`)
         .send({ nombre: 'arroz', unidad: 'Libra', stock_minimo: 15 });
 
       expect(respuesta.status).toBe(409);
-      expect(filaDe(id).nombre).toBe('Pollo');
+      expect((await filaDe(id)).nombre).toBe('Pollo');
     });
 
     test('valida igual que al crear', async () => {
-      const id = idDe('Pollo');
+      const id = await idDe('Pollo');
       const respuesta = await agente.put(`${RUTA}/${id}`).send({ nombre: '', unidad: 'Libra', stock_minimo: -1 });
 
       expect(respuesta.status).toBe(422);
       expect(camposConError(respuesta)).toEqual(expect.arrayContaining(['nombre', 'stock_minimo']));
-      expect(filaDe(id).nombre).toBe('Pollo');
+      expect((await filaDe(id)).nombre).toBe('Pollo');
     });
 
     test('un insumo inexistente responde 404', async () => {
@@ -321,7 +321,7 @@ describe('CRUD de insumos (RF-03)', () => {
         .send({ nombre: 'Nuevo', unidad: 'Libra', stock_minimo: 1 });
 
       expect(respuesta.status).toBe(404);
-      expect(contar()).toBe(PRODUCTOS_SEED.length);
+      expect(await contar()).toBe(PRODUCTOS_SEED.length);
     });
   });
 
@@ -350,18 +350,18 @@ describe('CRUD de insumos (RF-03)', () => {
 
   describe('eliminación lógica', () => {
     test('oculta el insumo sin borrar la fila', async () => {
-      const id = idDe('Pollo');
+      const id = await idDe('Pollo');
 
       expect((await agente.delete(`${RUTA}/${id}`)).status).toBe(204);
 
       expect((await agente.get(`${RUTA}/${id}`)).status).toBe(404);
       const lista = await agente.get(RUTA);
       expect(lista.body.productos.map((p) => p.id)).not.toContain(id);
-      expect(filaDe(id)).toMatchObject({ activo: 0, stock_actual: 50 });
+      expect(await filaDe(id)).toMatchObject({ activo: false, stock_actual: 50 });
     });
 
     test('un insumo eliminado no se puede editar ni volver a eliminar', async () => {
-      const id = idDe('Pollo');
+      const id = await idDe('Pollo');
       await agente.delete(`${RUTA}/${id}`).expect(204);
 
       expect((await agente.delete(`${RUTA}/${id}`)).status).toBe(404);
@@ -370,7 +370,7 @@ describe('CRUD de insumos (RF-03)', () => {
     });
 
     test('su nombre sigue reservado', async () => {
-      await agente.delete(`${RUTA}/${idDe('Pollo')}`).expect(204);
+      await agente.delete(`${RUTA}/${await idDe('Pollo')}`).expect(204);
       expect((await agente.post(RUTA).send({ ...VALIDO, nombre: 'Pollo' })).status).toBe(409);
     });
   });

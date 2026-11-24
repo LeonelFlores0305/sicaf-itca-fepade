@@ -5,7 +5,7 @@ const { baseDeReporte } = require('../utils/exportar/celdas');
 // Sin formato (o json): el reporte en JSON. pdf / xlsx: descarga.
 async function generar(req, res) {
   const { formato, ...filtro } = req.query;
-  const reporte = reporteService.generar(req.params.tipo, filtro, req.user);
+  const reporte = await reporteService.generar(req.params.tipo, filtro, req.user);
   if (formato === 'json' || !formato) {
     res.json({ reporte });
     return;

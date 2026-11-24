@@ -3,9 +3,10 @@ const {
   configurarEntornoPrueba,
   reiniciarDatos,
   limpiarEntornoPrueba,
+  BD_PRUEBA,
 } = require('../helpers/bdPrueba');
 
-const dirTemporal = configurarEntornoPrueba();
+configurarEntornoPrueba();
 
 const bcrypt = require('bcryptjs');
 const cookieParser = require('cookie-parser');
@@ -29,22 +30,23 @@ const credenciales = ({ username, password }) => ({ username, password });
 const cookieDe = (respuesta) =>
   (respuesta.headers['set-cookie'] ?? []).find((c) => c.startsWith(`${NOMBRE_COOKIE}=`));
 const comoCookie = (token) => `${NOMBRE_COOKIE}=${token}`;
-const buscarUsuario = (username) =>
-  conexion.db.prepare('SELECT * FROM usuarios WHERE username = ?').get(username);
+const buscarUsuario = async (username) =>
+  await conexion.una('SELECT * FROM usuarios WHERE username = $1', [username]);
 
 describe('módulo de login', () => {
   let app;
 
-  beforeEach(() => {
-    reiniciarDatos(conexion.db);
+  beforeEach(async () => {
+    await reiniciarDatos();
     app = createApp();
   });
 
-  afterAll(() => limpiarEntornoPrueba(conexion.db, dirTemporal));
+  afterAll(async () => await limpiarEntornoPrueba());
 
-  test('usa una BD de prueba, no data/sicaf.db', () => {
-    expect(conexion.db.name).toBe(process.env.DB_PATH);
-    expect(conexion.db.name).not.toBe(path.resolve(__dirname, '../../data/sicaf.db'));
+  test('usa la BD de prueba (…_test), no la de desarrollo', async () => {
+    const { nombre } = await conexion.una('SELECT current_database() AS nombre');
+    expect(nombre).toBe(BD_PRUEBA);
+    expect(nombre).toMatch(/_test$/);
   });
 
   describe('TC-01: login con credenciales válidas', () => {
@@ -114,7 +116,7 @@ describe('módulo de login', () => {
     });
 
     test('usuario inactivo recibe la misma respuesta aunque la contraseña sea correcta', async () => {
-      conexion.db.prepare('UPDATE usuarios SET activo = 0 WHERE username = ?').run(ADMIN.username);
+      await conexion.consulta('UPDATE usuarios SET activo = FALSE WHERE username = $1', [ADMIN.username]);
       esperarRechazoGenerico(await request(app).post(RUTA_LOGIN).send(credenciales(ADMIN)));
     });
 
@@ -150,8 +152,8 @@ describe('módulo de login', () => {
   });
 
   describe('TC-03: contraseñas almacenadas con hash', () => {
-    test.each(USUARIOS_SEED)('$username no guarda texto plano', ({ username, password }) => {
-      const { password_hash: hash } = buscarUsuario(username);
+    test.each(USUARIOS_SEED)('$username no guarda texto plano', async ({ username, password }) => {
+      const { password_hash: hash } = await buscarUsuario(username);
 
       expect(hash).not.toBe(password);
       expect(hash).toMatch(/^\$2/);
@@ -191,8 +193,8 @@ describe('módulo de login', () => {
   });
 
   describe('sesión', () => {
-    const tokenDe = (username, opciones = {}) => {
-      const { id, rol } = buscarUsuario(username);
+    const tokenDe = async (username, opciones = {}) => {
+      const { id, rol } = await buscarUsuario(username);
       return jwt.sign({ username, rol }, SECRETO, {
         subject: String(id),
         expiresIn: '30m',
@@ -215,7 +217,7 @@ describe('módulo de login', () => {
     });
 
     test('cada petición válida renueva la sesión por inactividad', async () => {
-      const respuesta = await pedirPerfil(tokenDe(ADMIN.username, { expiresIn: '1m' }));
+      const respuesta = await pedirPerfil(await tokenDe(ADMIN.username, { expiresIn: '1m' }));
       const { iat, exp } = jwt.decode(cookieDe(respuesta).split(';')[0].split('=')[1]);
 
       expect(exp - iat).toBe(30 * 60);
@@ -228,7 +230,7 @@ describe('módulo de login', () => {
     });
 
     test('un token expirado responde 401', async () => {
-      const respuesta = await pedirPerfil(tokenDe(ADMIN.username, { expiresIn: -10 }));
+      const respuesta = await pedirPerfil(await tokenDe(ADMIN.username, { expiresIn: -10 }));
       expect(respuesta.status).toBe(401);
       expect(respuesta.body.error.code).toBe('SESION_INVALIDA');
       expect(cookieDe(respuesta)).toBeUndefined();
@@ -242,7 +244,7 @@ describe('módulo de login', () => {
     });
 
     test('un token manipulado responde 401', async () => {
-      const [cabecera, , firma] = tokenDe('caja').split('.');
+      const [cabecera, , firma] = (await tokenDe('caja')).split('.');
       const datos = Buffer.from(JSON.stringify({ sub: '1', rol: 'ADMINISTRADOR' })).toString('base64url');
       expect((await pedirPerfil(`${cabecera}.${datos}.${firma}`)).status).toBe(401);
     });
@@ -254,14 +256,14 @@ describe('módulo de login', () => {
     });
 
     test('un usuario desactivado pierde el acceso de inmediato', async () => {
-      const token = tokenDe(ADMIN.username);
-      conexion.db.prepare('UPDATE usuarios SET activo = 0 WHERE username = ?').run(ADMIN.username);
+      const token = await tokenDe(ADMIN.username);
+      await conexion.consulta('UPDATE usuarios SET activo = FALSE WHERE username = $1', [ADMIN.username]);
       expect((await pedirPerfil(token)).status).toBe(401);
     });
 
     test('un usuario eliminado pierde el acceso', async () => {
-      const token = tokenDe(ADMIN.username);
-      conexion.db.prepare('DELETE FROM usuarios WHERE username = ?').run(ADMIN.username);
+      const token = await tokenDe(ADMIN.username);
+      await conexion.consulta('DELETE FROM usuarios WHERE username = $1', [ADMIN.username]);
       expect((await pedirPerfil(token)).status).toBe(401);
     });
 
@@ -311,7 +313,7 @@ describe('módulo de login', () => {
     });
 
     test('un cambio de rol en la BD aplica aunque el token diga otra cosa', async () => {
-      const { id, username } = buscarUsuario('caja');
+      const { id, username } = await buscarUsuario('caja');
       const tokenConRolAntiguo = jwt.sign({ username, rol: 'ADMINISTRADOR' }, SECRETO, {
         subject: String(id),
         expiresIn: '30m',
@@ -374,7 +376,7 @@ describe('módulo de login', () => {
 
     test('un error inesperado responde 500 sin filtrar detalles', async () => {
       const consola = jest.spyOn(console, 'error').mockImplementation(() => {});
-      conexion.db.exec('ALTER TABLE usuarios RENAME TO usuarios_temporal');
+      await conexion.consulta('ALTER TABLE usuarios RENAME TO usuarios_temporal');
       try {
         const respuesta = await request(app).post(RUTA_LOGIN).send(credenciales(ADMIN));
 
@@ -383,7 +385,7 @@ describe('módulo de login', () => {
           error: { code: 'ERROR_INTERNO', message: 'Ocurrió un error interno' },
         });
       } finally {
-        conexion.db.exec('ALTER TABLE usuarios_temporal RENAME TO usuarios');
+        await conexion.consulta('ALTER TABLE usuarios_temporal RENAME TO usuarios');
         consola.mockRestore();
       }
     });

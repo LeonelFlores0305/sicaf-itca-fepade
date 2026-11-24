@@ -10,7 +10,8 @@
     "test:regresion": "jest --runInBand tests/regresion",
     "db:migrate": "node src/db/migrate.js",
     "db:seed": "node src/db/seed.js",
-    "db:reset": "node scripts/reset-db.js"
+    "db:reset": "node scripts/reset-db.js",
+    "db:migrar-sqlite": "node scripts/migrate-sqlite-to-pg.js"
   },
   "repository": {
     "type": "git",
@@ -40,6 +41,7 @@
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
     "pdfkit": "^0.20.2",
+    "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -48,7 +50,8 @@
     "supertest": "^7.3.1"
   },
   "jest": {
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "maxWorkers": 1
   },
   "allowScripts": {
     "better-sqlite3@13.0.3": true

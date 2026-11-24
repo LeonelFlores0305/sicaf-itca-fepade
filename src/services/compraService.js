@@ -1,6 +1,7 @@
 // Compras (RF-13): proveedores y requisiciones por familia o específicas, con nº de orden correlativo.
 // Una requisición NO mueve stock (es una solicitud): lo comprado entra después como ENTRADA de
 // inventario con su movimiento de kardex. Por eso aquí no se llama a inventarioService.
+const { esViolacionUnica } = require('../db/connection');
 const { enTransaccion } = require('../db/transaccion');
 const productoModel = require('../models/productoModel');
 const proveedorModel = require('../models/proveedorModel');
@@ -32,18 +33,19 @@ const MENSAJE_PROVEEDOR_DUPLICADO = 'Ya existe un proveedor con ese nombre';
 const errorProveedorDuplicado = () =>
   new ConflictError(MENSAJE_PROVEEDOR_DUPLICADO, [{ campo: 'nombre', mensaje: MENSAJE_PROVEEDOR_DUPLICADO }]);
 
-const listarProveedores = () => proveedorModel.listarActivos().toSorted((a, b) => compararNombres(a.nombre, b.nombre));
+const listarProveedores = async () =>
+  (await proveedorModel.listarActivos()).toSorted((a, b) => compararNombres(a.nombre, b.nombre));
 
-function crearProveedor({ nombre }) {
+async function crearProveedor({ nombre }) {
   try {
-    return enTransaccion(() => {
-      // NOCASE de SQLite solo cubre ASCII: "Lácteos Ñ" y "lácteos ñ" se comparan aquí.
+    return await enTransaccion(async () => {
+      // El índice LOWER(nombre) no iguala tildes: "Lacteos" y "Lácteos" se comparan aquí.
       const buscado = normalizarNombre(nombre);
-      if (proveedorModel.listarNombres().some((p) => normalizarNombre(p.nombre) === buscado)) throw errorProveedorDuplicado();
-      return proveedorModel.buscarActivoPorId(proveedorModel.crear({ nombre }));
+      if ((await proveedorModel.listarNombres()).some((p) => normalizarNombre(p.nombre) === buscado)) throw errorProveedorDuplicado();
+      return proveedorModel.buscarActivoPorId(await proveedorModel.crear({ nombre }));
     });
   } catch (error) {
-    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') throw errorProveedorDuplicado();
+    if (esViolacionUnica(error)) throw errorProveedorDuplicado();
     throw error;
   }
 }
@@ -51,10 +53,10 @@ function crearProveedor({ nombre }) {
 /* ---------- Familias ---------- */
 
 // Familias con insumos activos, y cuántos de ellos necesitan compra hoy (para elegir en la pantalla).
-function listarFamilias() {
+async function listarFamilias() {
   const factor = factorReposicion();
   const grupos = new Map();
-  for (const producto of productoModel.listarActivos()) {
+  for (const producto of await productoModel.listarActivos()) {
     if (!producto.familia) continue;
     const clave = normalizarNombre(producto.familia);
     const grupo = grupos.get(clave) ?? { familia: producto.familia, insumos: 0, por_comprar: 0 };
@@ -76,8 +78,8 @@ const lineaDe = (producto, cantidad) => ({
 
 // TC-27: todos los insumos de la familia que necesitan compra. Si ninguno la necesita, no se
 // emite una orden vacía: se explica por qué.
-function lineasPorFamilia(familia, factor) {
-  const insumos = productoModel.listarActivos().filter((p) => mismaFamilia(p.familia, familia));
+async function lineasPorFamilia(familia, factor) {
+  const insumos = (await productoModel.listarActivos()).filter((p) => mismaFamilia(p.familia, familia));
   if (insumos.length === 0) throw new NotFoundError(`No hay insumos en la familia ${familia}`);
 
   const lineas = insumos
@@ -92,8 +94,8 @@ function lineasPorFamilia(familia, factor) {
 }
 
 // TC-28: un solo insumo. La cantidad se puede indicar; si no, se usa la fórmula.
-function lineasEspecificas(productoId, cantidad, factor) {
-  const producto = productoModel.buscarActivoPorId(productoId);
+async function lineasEspecificas(productoId, cantidad, factor) {
+  const producto = await productoModel.buscarActivoPorId(productoId);
   if (!producto) throw new NotFoundError('Insumo no encontrado');
 
   const aComprar = cantidad ?? cantidadAComprar(producto, factor);
@@ -105,21 +107,21 @@ function lineasEspecificas(productoId, cantidad, factor) {
   return { familia: null, lineas: [lineaDe(producto, aComprar)] };
 }
 
-function obtenerRequisicion(id) {
-  const requisicion = requisicionModel.buscarPorId(id);
+async function obtenerRequisicion(id) {
+  const requisicion = await requisicionModel.buscarPorId(id);
   if (!requisicion) throw new NotFoundError('Requisición no encontrada');
-  return { ...requisicion, detalle: requisicionModel.listarDetalle(id) };
+  return { ...requisicion, detalle: await requisicionModel.listarDetalle(id) };
 }
 
 function crearRequisicion({ tipo, familia, producto_id, cantidad, proveedor_id }, usuarioId) {
-  // BEGIN IMMEDIATE: el correlativo se lee y se usa sin que otra requisición se cuele en medio.
-  return enTransaccion(() => {
-    if (!proveedorModel.buscarActivoPorId(proveedor_id)) throw new NotFoundError('Proveedor no encontrado');
+  // El correlativo se lee y se usa bajo un advisory lock: otra requisición no se cuela en medio.
+  return enTransaccion(async () => {
+    if (!(await proveedorModel.buscarActivoPorId(proveedor_id))) throw new NotFoundError('Proveedor no encontrado');
     const factor = factorReposicion();
-    const pedido = tipo === 'FAMILIA' ? lineasPorFamilia(familia, factor) : lineasEspecificas(producto_id, cantidad, factor);
+    const pedido = tipo === 'FAMILIA' ? await lineasPorFamilia(familia, factor) : await lineasEspecificas(producto_id, cantidad, factor);
 
-    const correlativo = requisicionModel.siguienteCorrelativo();
-    const id = requisicionModel.crear({
+    const correlativo = await requisicionModel.siguienteCorrelativo();
+    const id = await requisicionModel.crear({
       correlativo,
       numero_orden: numeroOrden(correlativo),
       proveedor_id,
@@ -128,13 +130,13 @@ function crearRequisicion({ tipo, familia, producto_id, cantidad, proveedor_id }
       factor_reposicion: factor,
       usuario_id: usuarioId,
     });
-    pedido.lineas.forEach((linea) => requisicionModel.agregarDetalle(id, linea));
+    for (const linea of pedido.lineas) await requisicionModel.agregarDetalle(id, linea);
     return obtenerRequisicion(id);
   });
 }
 
-function listarRequisiciones() {
-  const requisiciones = requisicionModel.listarRecientes(LIMITE_LISTADO);
+async function listarRequisiciones() {
+  const requisiciones = await requisicionModel.listarRecientes(LIMITE_LISTADO);
   return { requisiciones, total: requisiciones.length };
 }
 
@@ -143,8 +145,8 @@ function listarRequisiciones() {
  * reutiliza utils/exportar/excel.js. Cada fila lleva nº de orden y proveedor (TC-29), para que el
  * CSV se entienda fila por fila aunque se pegue en otra hoja.
  */
-function paraExportar(id, usuario) {
-  const r = obtenerRequisicion(id);
+async function paraExportar(id, usuario) {
+  const r = await obtenerRequisicion(id);
   const total = r.detalle.length;
   return {
     tipo: 'requisicion',
