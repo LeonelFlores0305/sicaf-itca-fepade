@@ -34,9 +34,10 @@ function desfaseMs(instanteMs) {
   return comoUtc - instanteMs;
 }
 
-// Texto 'YYYY-MM-DD HH:MM:SS' en UTC: el que entrega la conexión (src/db/connection.js) y el que se
-// compara contra las columnas TIMESTAMPTZ (la sesión de PostgreSQL trabaja en UTC).
-const aTextoUtc = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+// Límite de un rango para comparar contra columnas TIMESTAMPTZ: 'YYYY-MM-DD HH:MM:SS+00'. El +00
+// explícito hace que PostgreSQL lo lea como UTC sea cual sea la zona de la sesión: en despliegue, un
+// pooler (Neon, Supabase en modo transacción) puede no aplicar la zona UTC que fija la conexión.
+const aTextoUtc = (ms) => `${new Date(ms).toISOString().slice(0, 19).replace('T', ' ')}+00`;
 
 /** Intervalo [inicio, fin) en UTC que cubre el día local indicado ('YYYY-MM-DD'). */
 function rangoUtcDelDia(dia) {

@@ -98,8 +98,14 @@ function leerArgumentos(argv) {
 
 function abrirSqlite(ruta) {
   if (!fs.existsSync(ruta)) throw new Error(`No existe la BD SQLite: ${ruta}`);
-  // Solo aquí: better-sqlite3 no forma parte del código de la aplicación.
-  const Database = require('better-sqlite3');
+  // Solo aquí: better-sqlite3 es dependencia de desarrollo y no se instala en producción. El script
+  // se ejecuta desde una máquina de desarrollo, con DATABASE_URL apuntando a la BD de destino.
+  let Database;
+  try {
+    Database = require('better-sqlite3');
+  } catch {
+    throw new Error('Falta better-sqlite3: ejecuta npm install (con dependencias de desarrollo) en tu máquina y vuelve a intentarlo');
+  }
   const origen = new Database(ruta, { readonly: true, fileMustExist: true });
   const aplicadas = new Set(origen.prepare('SELECT nombre FROM schema_migrations').all().map((f) => f.nombre));
   const faltan = MIGRACIONES_SQLITE.filter((m) => !aplicadas.has(m));
