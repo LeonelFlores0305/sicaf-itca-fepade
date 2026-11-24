@@ -82,6 +82,10 @@ Para comprobar que el servidor responde, abre `http://localhost:3000/api/health`
 { "ok": true }
 ```
 
+## Despliegue
+
+Paso a paso (Neon o Supabase + Northflank, variables, carga de datos, verificación y respaldo): [`07_documentacion/Manual_Despliegue.md`](07_documentacion/Manual_Despliegue.md).
+
 ## Configuración
 
 Las variables se definen en un archivo `.env` en la raíz, que Git ignora. `.env.example` trae la plantilla.
@@ -91,7 +95,9 @@ Las variables se definen en un archivo `.env` en la raíz, que Git ignora. `.env
 | `PORT` | En uso | Puerto del servidor. Valor predeterminado: `3000`. |
 | `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` | En uso | Conexión a PostgreSQL. Por defecto `localhost:5432`, usuario `postgres`. |
 | `DATABASE_URL` | Opcional | Cadena de conexión completa; si existe, tiene prioridad sobre las `PG*` (despliegue). |
-| `PGSSL` | Opcional | `true` para exigir SSL. Apagado por defecto en `localhost`; con `DATABASE_URL` también vale `?sslmode=require`. |
+| `PGSSL`, `PGSSL_CA`, `PGSSL_REJECT_UNAUTHORIZED` | Producción | SSL. Apagado en `localhost`, obligatorio en Neon/Supabase. Neon: `?sslmode=require` en la URL. Supabase: `PGSSL=true` + `PGSSL_CA`. Ver el manual de despliegue. |
+| `PGSESION_UTC` | Opcional | Fija la sesión de PostgreSQL en UTC. Por defecto sí en local y no con `DATABASE_URL` (poolers). La app funciona igual en ambos casos. |
+| `TRUST_PROXY` | Producción | Proxies delante de la app. Por defecto `1` con `NODE_ENV=production`. |
 | `PGDATABASE_TEST` | Pruebas | BD que usan las pruebas (por defecto `sicaf_test`). Se vacía en cada prueba: su nombre debe terminar en `_test`. |
 | `JWT_SECRET` | Prevista | Clave de firma de los tokens. |
 | `JWT_EXPIRES_IN` | Prevista | Duración de la sesión. |
@@ -108,6 +114,8 @@ Las variables se definen en un archivo `.env` en la raíz, que Git ignora. `.env
 | `npm run db:seed` | Carga los datos de prueba (no sobrescribe). | Disponible |
 | `npm run db:reset` | Borra las tablas, migra y carga el seed. Se niega con `NODE_ENV=production`. | Disponible |
 | `npm run db:migrar-sqlite` | Copia una vez los datos de `data/sicaf.db` a PostgreSQL. | Disponible |
+| `npm run start:produccion` | Aplica migraciones e inicia el servidor (lo que hace el `Dockerfile`). | Disponible |
+| `npm run verificar:despliegue -- <URL>` | TC-34, TC-35, TC-38 y TC-39 contra la URL desplegada (solo lecturas). | Disponible |
 
 ## Estructura
 
