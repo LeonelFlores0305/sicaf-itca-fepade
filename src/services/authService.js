@@ -26,7 +26,7 @@ function emitirToken({ id, username, rol }) {
 }
 
 async function iniciarSesion(username, password) {
-  const usuario = usuarioModel.buscarPorUsername(username);
+  const usuario = await usuarioModel.buscarPorUsername(username);
   const hash = usuario?.password_hash ?? (await obtenerHashFicticio());
   const coincide = await bcrypt.compare(password, hash);
 
@@ -38,7 +38,7 @@ async function iniciarSesion(username, password) {
 }
 
 // El rol y el estado se leen de la BD: un cambio aplica sin esperar a que expire el token.
-function validarSesion(token) {
+async function validarSesion(token) {
   const { secreto } = obtenerConfigJwt();
   let datos;
   try {
@@ -47,7 +47,7 @@ function validarSesion(token) {
     throw new UnauthorizedError('SESION_INVALIDA', 'La sesión no es válida o expiró');
   }
 
-  const usuario = usuarioModel.buscarPorId(Number(datos.sub));
+  const usuario = await usuarioModel.buscarPorId(Number(datos.sub));
   if (!usuario || !usuario.activo) {
     throw new UnauthorizedError('SESION_INVALIDA', 'La sesión no es válida o expiró');
   }

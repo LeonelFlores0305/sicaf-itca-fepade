@@ -13,11 +13,11 @@ const TIPOS = { TECNICA: 'Técnica', FACTOR_HUMANO: 'Factor humano' };
 const SIN_REGISTROS = 'Sin registros en el período';
 
 function registrar({ producto_id, tipo, cantidad, motivo }, usuarioId) {
-  return enTransaccion(() => {
+  return enTransaccion(async () => {
     // Antes de insertar: con un insumo inexistente la llave foránea fallaría como error interno.
-    if (!productoModel.buscarActivoPorId(producto_id)) throw new NotFoundError('Insumo no encontrado');
-    const id = mermaModel.crear({ producto_id, tipo, cantidad, motivo, usuario_id: usuarioId });
-    const { producto, movimiento } = inventarioService.aplicarMovimiento({
+    if (!(await productoModel.buscarActivoPorId(producto_id))) throw new NotFoundError('Insumo no encontrado');
+    const id = await mermaModel.crear({ producto_id, tipo, cantidad, motivo, usuario_id: usuarioId });
+    const { producto, movimiento } = await inventarioService.aplicarMovimiento({
       productoId: producto_id,
       tipo: 'MERMA',
       cantidad,
@@ -26,15 +26,15 @@ function registrar({ producto_id, tipo, cantidad, motivo }, usuarioId) {
       referenciaId: id,
       observacion: `${TIPOS[tipo]}: ${motivo}`,
     });
-    return { merma: mermaModel.buscarPorId(id), movimiento, producto };
+    return { merma: await mermaModel.buscarPorId(id), movimiento, producto };
   });
 }
 
 // Historial desde–hasta, ambos días incluidos (TC-21). Un rango vacío no es un error (TC-25).
-function historial({ desde, hasta }) {
+async function historial({ desde, hasta }) {
   const { inicio, fin } = rangoUtcEntre(desde, hasta);
-  const mermas = mermaModel.listarEntre(inicio, fin);
-  const porInsumo = mermaModel.totalesEntre(inicio, fin).toSorted((a, b) => compararNombres(a.insumo, b.insumo));
+  const mermas = await mermaModel.listarEntre(inicio, fin);
+  const porInsumo = (await mermaModel.totalesEntre(inicio, fin)).toSorted((a, b) => compararNombres(a.insumo, b.insumo));
   return {
     desde,
     hasta,

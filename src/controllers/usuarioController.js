@@ -1,7 +1,7 @@
 const usuarioService = require('../services/usuarioService');
 
-function listar(req, res) {
-  res.json({ usuarios: usuarioService.listar() });
+async function listar(req, res) {
+  res.json({ usuarios: await usuarioService.listar() });
 }
 
 module.exports = { listar };

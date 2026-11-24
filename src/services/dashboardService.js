@@ -23,9 +23,8 @@ const puedeVer = (seccion, rol) => PERMISOS.dashboard.secciones[seccion].include
 // El más crítico primero: el que está más lejos de su mínimo en proporción (0 de 15 antes que 9 de 10).
 const proporcion = (p) => (p.stock_minimo > 0 ? p.stock_actual / p.stock_minimo : 0);
 
-function stockCritico() {
-  const insumos = inventarioService
-    .listarAlertas()
+async function stockCritico() {
+  const insumos = (await inventarioService.listarAlertas())
     .map(({ id, nombre, unidad, familia, stock_actual, stock_minimo }) => ({
       id,
       nombre,
@@ -40,8 +39,8 @@ function stockCritico() {
   return { insumos, total: insumos.length };
 }
 
-function mermasDelPeriodo(rango) {
-  const { desde, hasta, mermas, total, totales_por_insumo: porInsumo, mensaje } = mermaService.historial(rango);
+async function mermasDelPeriodo(rango) {
+  const { desde, hasta, mermas, total, totales_por_insumo: porInsumo, mensaje } = await mermaService.historial(rango);
   return {
     desde,
     hasta,
@@ -68,7 +67,7 @@ function rangoDelPeriodo(periodo) {
  * - cobertura: días que dura el stock al ritmo de consumo del período (salidas, producción y mermas).
  *   Sin consumo no hay ritmo: dias_cobertura es null, no infinito.
  */
-function tendencias(periodo = PERIODO_POR_DEFECTO) {
+async function tendencias(periodo = PERIODO_POR_DEFECTO) {
   const dias = PERIODOS[periodo];
   const { desde, hasta } = rangoDelPeriodo(periodo);
   const { inicio, fin } = rangoUtcEntre(desde, hasta);
@@ -83,7 +82,7 @@ function tendencias(periodo = PERIODO_POR_DEFECTO) {
   const puntoDe = (textoUtc) => serie.get(porHora ? horaLocalDeTexto(textoUtc) : diaLocalDeTexto(textoUtc));
   const consumo = new Map();
 
-  movimientoModel.listarEntre(inicio, fin).forEach((m) => {
+  (await movimientoModel.listarEntre(inicio, fin)).forEach((m) => {
     if (NO_OPERATIVOS.has(m.referencia_tipo)) return;
     const punto = puntoDe(m.fecha);
     if (!punto) return;
@@ -96,7 +95,7 @@ function tendencias(periodo = PERIODO_POR_DEFECTO) {
   });
 
   const porReceta = new Map();
-  produccionModel.listarEntre(inicio, fin).forEach((p) => {
+  (await produccionModel.listarEntre(inicio, fin)).forEach((p) => {
     const punto = puntoDe(p.fecha);
     if (punto) punto.porciones += p.porciones;
     const actual = porReceta.get(p.receta_id) ?? { receta_id: p.receta_id, receta: p.receta, porciones: 0, producciones: 0 };
@@ -105,13 +104,12 @@ function tendencias(periodo = PERIODO_POR_DEFECTO) {
     porReceta.set(p.receta_id, actual);
   });
 
-  mermaModel.listarEntre(inicio, fin).forEach((m) => {
+  (await mermaModel.listarEntre(inicio, fin)).forEach((m) => {
     const punto = puntoDe(m.fecha);
     if (punto) punto.mermas += 1;
   });
 
-  const cobertura = inventarioService
-    .listarExistencias()
+  const cobertura = (await inventarioService.listarExistencias())
     .map(({ id, nombre, unidad, familia, stock_actual, stock_minimo, en_alerta }) => {
       const consumoDiario = redondear((consumo.get(id) ?? 0) / dias);
       return {
@@ -147,7 +145,7 @@ function tendencias(periodo = PERIODO_POR_DEFECTO) {
  * sin él, las mermas siguen el desde–hasta y las tendencias, los últimos 14 días.
  * La producción del día y el stock crítico no dependen del período: son de hoy y de ahora.
  */
-function resumen({ periodo, ...rango }, rol) {
+async function resumen({ periodo, ...rango }, rol) {
   const hoy = diaLocal();
   const panel = { fecha: hoy, parcial: PERMISOS.dashboard.parcial.includes(rol), secciones: [] };
   if (periodo) {
@@ -156,19 +154,19 @@ function resumen({ periodo, ...rango }, rol) {
   }
 
   if (puedeVer('produccion', rol)) {
-    panel.produccion = produccionService.listarDelDia(hoy);
+    panel.produccion = await produccionService.listarDelDia(hoy);
     panel.secciones.push('produccion');
   }
   if (puedeVer('stock_critico', rol)) {
-    panel.stock_critico = stockCritico();
+    panel.stock_critico = await stockCritico();
     panel.secciones.push('stock_critico');
   }
   if (puedeVer('mermas', rol)) {
-    panel.mermas = mermasDelPeriodo(rango);
+    panel.mermas = await mermasDelPeriodo(rango);
     panel.secciones.push('mermas');
   }
   if (puedeVer('tendencias', rol)) {
-    panel.tendencias = tendencias(periodo);
+    panel.tendencias = await tendencias(periodo);
     panel.secciones.push('tendencias');
   }
   return panel;
