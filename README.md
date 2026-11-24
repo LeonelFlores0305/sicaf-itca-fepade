@@ -41,7 +41,7 @@ Roles: Administrador, Bodeguero, Cocinero y Cajero. Salvo las reglas de acceso e
 | Capa | Instalado | Previsto |
 | --- | --- | --- |
 | API | Node.js, Express | |
-| Base de datos | SQLite (`better-sqlite3`), aún sin uso | PostgreSQL (Supabase o Neon) en despliegue |
+| Base de datos | PostgreSQL (`pg`), local en desarrollo | PostgreSQL (Supabase o Neon) en despliegue |
 | Seguridad | `bcryptjs`, `jsonwebtoken`, `cookie-parser`, `helmet`, `express-rate-limit`, aún sin uso | |
 | Validación | `zod`, aún sin uso | |
 | Reportes | | `pdfkit`, `exceljs`, `csv-stringify` |
@@ -50,14 +50,31 @@ Roles: Administrador, Bodeguero, Cocinero y Cajero. Salvo las reglas de acceso e
 
 ## Instalación
 
-Requisitos: Node.js 22 o superior y Git.
+Requisitos: Node.js 22 o superior, Git y PostgreSQL (probado con la versión 19).
+
+1. Crea las bases de datos vacías (en pgAdmin o `psql`): `sicaf` para la aplicación y `sicaf_test` para las pruebas.
+2. Copia `.env.example` a `.env` y completa `PGPASSWORD` y `JWT_SECRET`.
+3. Instala, crea las tablas y carga los datos de prueba:
 
 ```bash
 git clone https://github.com/LeonelFlores0305/sicaf-itca-fepade.git
 cd sicaf-itca-fepade
 npm install
+npm run db:migrate
+npm run db:seed
 npm run dev
 ```
+
+### Migrar datos desde la versión SQLite
+
+Si tienes datos en `data/sicaf.db` (versiones anteriores), cópialos una sola vez a una BD PostgreSQL vacía **en lugar de** `db:seed`:
+
+```bash
+npm run db:migrar-sqlite -- --simular   # verifica todo y deshace (ROLLBACK)
+npm run db:migrar-sqlite                # copia y confirma
+```
+
+El script conserva los ids, ajusta las secuencias y verifica fila por fila y el kardex antes del COMMIT. Si algo no cuadra, no deja nada. El archivo SQLite solo se lee.
 
 Para comprobar que el servidor responde, abre `http://localhost:3000/api/health`. La respuesta esperada es:
 
@@ -67,12 +84,15 @@ Para comprobar que el servidor responde, abre `http://localhost:3000/api/health`
 
 ## Configuración
 
-Las variables se definen en un archivo `.env` en la raíz, que Git ignora. El archivo es opcional mientras solo se use `PORT`.
+Las variables se definen en un archivo `.env` en la raíz, que Git ignora. `.env.example` trae la plantilla.
 
 | Variable | Estado | Descripción |
 | --- | --- | --- |
 | `PORT` | En uso | Puerto del servidor. Valor predeterminado: `3000`. |
-| `DB_PATH` | Prevista | Ruta de la base de datos SQLite. |
+| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` | En uso | Conexión a PostgreSQL. Por defecto `localhost:5432`, usuario `postgres`. |
+| `DATABASE_URL` | Opcional | Cadena de conexión completa; si existe, tiene prioridad sobre las `PG*` (despliegue). |
+| `PGSSL` | Opcional | `true` para exigir SSL. Apagado por defecto en `localhost`; con `DATABASE_URL` también vale `?sslmode=require`. |
+| `PGDATABASE_TEST` | Pruebas | BD que usan las pruebas (por defecto `sicaf_test`). Se vacía en cada prueba: su nombre debe terminar en `_test`. |
 | `JWT_SECRET` | Prevista | Clave de firma de los tokens. |
 | `JWT_EXPIRES_IN` | Prevista | Duración de la sesión. |
 | `BCRYPT_ROUNDS` | Prevista | Costo del hash de contraseñas. |
@@ -83,10 +103,11 @@ Las variables se definen en un archivo `.env` en la raíz, que Git ignora. El ar
 | --- | --- | --- |
 | `npm run dev` | Inicia el servidor con recarga automática. | Disponible |
 | `npm start` | Inicia el servidor. | Disponible |
-| `npm test` | Ejecuta Jest. | Termina con error: aún no hay pruebas. |
-| `npm run db:migrate` | Aplica las migraciones. | No disponible: falta `src/db/migrate.js`. |
-| `npm run db:seed` | Carga los datos de prueba. | No disponible: falta `src/db/seed.js`. |
-| `npm run db:reset` | Reinicia la base de datos. | No disponible: falta `scripts/reset-db.js`. |
+| `npm test` | Ejecuta Jest contra `PGDATABASE_TEST`. | Disponible |
+| `npm run db:migrate` | Aplica las migraciones de `src/db/migrations`. | Disponible |
+| `npm run db:seed` | Carga los datos de prueba (no sobrescribe). | Disponible |
+| `npm run db:reset` | Borra las tablas, migra y carga el seed. Se niega con `NODE_ENV=production`. | Disponible |
+| `npm run db:migrar-sqlite` | Copia una vez los datos de `data/sicaf.db` a PostgreSQL. | Disponible |
 
 ## Estructura
 
