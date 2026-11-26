@@ -75,12 +75,12 @@ _Módulos: todos (regresión) + producción · Entregable: `Evidencias_Semana5.p
 
 |TC|Caso de prueba|Tipo|RF / RNF|Estado|
 |---|---|---|---|---|
-|TC-34|Smoke test: todos los módulos accesibles en URL desplegada|Despliegue|RF-01…RF-14, RNF-06, RNF-07|☐|
-|TC-35|Login funciona en producción con BD Supabase/Neon|Despliegue|RF-01|☐|
-|TC-36|Flujo completo: compra → inventario → producción → merma → reporte|End-to-End|RF-04, RF-07, RF-09, RF-11, RF-13|☐|
-|TC-37|Regresión: re-ejecutar TC-01, TC-15, TC-22, TC-30|Regresión|RF-01, RF-07, RF-11/12, RF-14|☐|
-|TC-38|Listado de inventario responde ≤ 2 s|Rendimiento|RF-03, RNF-02|☐|
-|TC-39|Generación de PDF ≤ 5 s|Rendimiento|RF-12, RNF-02|☐|
+|TC-34|Smoke test: todos los módulos accesibles en URL desplegada|Despliegue|RF-01…RF-14, RNF-06, RNF-07|✅|
+|TC-35|Login funciona en producción con BD Supabase/Neon|Despliegue|RF-01|✅|
+|TC-36|Flujo completo: compra → inventario → producción → merma → reporte|End-to-End|RF-04, RF-07, RF-09, RF-11, RF-13|✅|
+|TC-37|Regresión: re-ejecutar TC-01, TC-15, TC-22, TC-30|Regresión|RF-01, RF-07, RF-11/12, RF-14|✅|
+|TC-38|Listado de inventario responde ≤ 2 s|Rendimiento|RF-03, RNF-02|✅|
+|TC-39|Generación de PDF ≤ 5 s|Rendimiento|RF-12, RNF-02|✅|
 |TC-40|UAT: la encargada realiza una operación real guiada y valida|Aceptación|RF-01…RF-14, RNF-01|☐|
 
 ---
