@@ -2272,7 +2272,9 @@ h3.grafico-titulo { margin-top: 4px; }
 
   .menu-enlace { min-height: 44px; }
 
-  .cuenta { padding: 12px 8px 0 16px; }
+  /* El botón flotante de ayuda (36 px, a 16 px del borde) queda en esta esquina:
+     se le reserva su hueco a la derecha para que no tape «Salir». */
+  .cuenta { padding: 12px 60px 0 16px; }
 
   .cuenta .accion { min-height: 44px; }
 
