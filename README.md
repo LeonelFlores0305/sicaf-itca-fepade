@@ -84,7 +84,7 @@ Para comprobar que el servidor responde, abre `http://localhost:3000/api/health`
 
 ## Despliegue
 
-Paso a paso (Neon o Supabase + Northflank, variables, carga de datos, verificación y respaldo): [`07_documentacion/Manual_Despliegue.md`](07_documentacion/Manual_Despliegue.md).
+Paso a paso (Neon o Supabase + Northflank, variables, carga de datos, verificación y respaldo): [`07_documentacion/Manual_Despliegue_SICAF.docx`](07_documentacion/Manual_Despliegue_SICAF.docx).
 
 ## Configuración
 

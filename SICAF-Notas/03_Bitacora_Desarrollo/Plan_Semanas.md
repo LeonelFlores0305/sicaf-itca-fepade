@@ -64,10 +64,10 @@ Relacionado: [[Requerimientos_Funcionales]] · [[Matriz_Trazabilidad]] · [[Regi
 - [x]  Endpoints de entradas/salidas y kardex por producto
 - [x]  Alerta de stock mínimo
 - [x]  CRUD de recetas
-- [ ]  Producción con descuento automático (todo o nada) + consumo real vs. teórico
-- [ ]  Pruebas unitarias del cálculo y de integración (Jest + supertest)
-- [ ]  Ejecutar TC-09…TC-18; capturas **antes/después** de TC-15
-- [ ]  Regresión de Sprint 1
+- [x]  Producción con descuento automático (todo o nada) + consumo real vs. teórico
+- [x]  Pruebas unitarias del cálculo y de integración (Jest + supertest)
+- [x]  Ejecutar TC-09…TC-18; capturas **antes/después** de TC-15
+- [x]  Regresión de Sprint 1
 
 **Entregables:** `Evidencias_Semana2.pdf` · demo documentada del descuento automático (20 porciones)
 
@@ -114,13 +114,13 @@ Relacionado: [[Requerimientos_Funcionales]] · [[Matriz_Trazabilidad]] · [[Regi
 
 **Tareas**
 
-- [ ]  Migrar esquema a PostgreSQL (Supabase/Neon); variables de entorno documentadas
-- [ ]  Desplegar en Northflank; "calentar" el servicio 10 min antes de la demo
-- [ ]  Smoke test (TC-34), login en producción (TC-35)
-- [ ]  Flujo E2E (TC-36) y regresión (TC-37)
-- [ ]  Rendimiento (TC-38, TC-39)
+- [x]  Migrar esquema a PostgreSQL (Supabase/Neon); variables de entorno documentadas
+- [x]  Desplegar en Northflank; "calentar" el servicio 10 min antes de la demo
+- [x]  Smoke test (TC-34), login en producción (TC-35)
+- [x]  Flujo E2E (TC-36) y regresión (TC-37)
+- [x]  Rendimiento (TC-38, TC-39)
 - [ ]  **UAT con la encargada** (TC-40), agendado con 2 semanas de anticipación; grabar demo de respaldo
-- [ ]  Pruebas manuales en Chrome, Firefox y Edge
+- [x]  Pruebas manuales en Chrome, Firefox y Edge
 - [ ]  Tag `v1.0-mvp` en `main`
 
 **Entregables**
@@ -128,8 +128,8 @@ Relacionado: [[Requerimientos_Funcionales]] · [[Matriz_Trazabilidad]] · [[Regi
 - [ ]  `Evidencias_Semana5.pdf` (con acta UAT firmada)
 - [ ]  Documento de lecciones aprendidas
 - [ ]  Repositorio con `main` estable y tag `v1.0-mvp`
-- [ ]  Manual breve de despliegue
-- [ ]  Registro de defectos final
+- [x]  Manual breve de despliegue
+- [x]  Registro de defectos final
 
 ---
 
