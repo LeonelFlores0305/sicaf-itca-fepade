@@ -20,6 +20,7 @@ portada:
 | Sistema | SICAF — Sistema Integral de Control Operativo y Administrativo de la Cafetería ITCA FEPADE |
 | Versión evaluada | v1.0-mvp |
 | Dirección | https://p01--sicaf-itca--khv67vjys7xx.code.run |
+| Video de la demostración | [Demostración completa grabada el 06/12/2026 (SharePoint ITCA)](https://liveitcaedu-my.sharepoint.com/:v:/g/personal/leonel_flores21_itca_edu_sv/IQCAl6VBAnYgTL3vaE6VSOcmAQ4Yy4yjCLeuxX8hq5H_BoE?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=EogSjW) |
 | Fecha | ____ / ____ / 2026 |
 | Hora de inicio y fin | ________ a ________ |
 | Lugar | Cafetería ITCA FEPADE, sede Santa Tecla |
@@ -64,7 +65,7 @@ Marque el resultado de cada operación. «Sin ayuda» significa que la encargada
 
 # 6. Observaciones
 
-Comentarios, sugerencias o defectos detectados (registrar los defectos como BUG-06 en adelante en el Registro de defectos):
+Comentarios, sugerencias o defectos detectados (registrar los defectos como BUG-08 en adelante en el Registro de defectos):
 
 ::: lineas 6
 

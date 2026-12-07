@@ -119,14 +119,15 @@ Relacionado: [[Requerimientos_Funcionales]] · [[Matriz_Trazabilidad]] · [[Regi
 - [x]  Smoke test (TC-34), login en producción (TC-35)
 - [x]  Flujo E2E (TC-36) y regresión (TC-37)
 - [x]  Rendimiento (TC-38, TC-39)
-- [ ]  **UAT con la encargada** (TC-40), agendado con 2 semanas de anticipación; grabar demo de respaldo
+- [x]  Grabar demo de respaldo → [video (06-dic-2026)](https://liveitcaedu-my.sharepoint.com/:v:/g/personal/leonel_flores21_itca_edu_sv/IQCAl6VBAnYgTL3vaE6VSOcmAQ4Yy4yjCLeuxX8hq5H_BoE?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=EogSjW)
+- [ ]  **UAT con la encargada** (TC-40), agendado con 2 semanas de anticipación
 - [x]  Pruebas manuales en Chrome, Firefox y Edge
 - [ ]  Tag `v1.0-mvp` en `main`
 
 **Entregables**
 
 - [ ]  `Evidencias_Semana5.pdf` (con acta UAT firmada)
-- [ ]  Documento de lecciones aprendidas
+- [x]  Documento de lecciones aprendidas
 - [ ]  Repositorio con `main` estable y tag `v1.0-mvp`
 - [x]  Manual breve de despliegue
 - [x]  Registro de defectos final

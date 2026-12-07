@@ -15,14 +15,15 @@ portada:
 
 # 1. Resumen
 
-SICAF se desarrolló en cinco sprints, del 26 de octubre al 27 de noviembre de 2026, con un enfoque Scrum ligero y un plan de pruebas de 40 casos. Al cierre, el MVP está publicado en Northflank con PostgreSQL administrado en Supabase, los seis módulos funcionan en producción y la batería automatizada tiene 829 pruebas aprobadas.
+SICAF se desarrolló en cinco sprints, del 26 de octubre al 27 de noviembre de 2026, con un enfoque Scrum ligero y un plan de pruebas de 40 casos. Al cierre, el MVP está publicado en Northflank con PostgreSQL administrado en Supabase, los seis módulos funcionan en producción y la batería automatizada tiene 845 pruebas aprobadas. La demostración completa quedó grabada.
 
 | Indicador | Resultado |
 |---|---|
 | Módulos del MVP en producción | 6 de 6 (seguridad, inventario, producción, mermas, reportes, compras y panel) |
 | Casos de prueba de los sprints 1 a 4 | TC-01 a TC-33 ejecutados y aprobados, con evidencia semanal |
 | Verificación en producción | TC-34, TC-35, TC-38 y TC-39 aprobados el 25/11/2026 |
-| Pruebas automatizadas | 21 archivos, 829 pruebas, todas aprobadas |
+| Pruebas automatizadas | 22 archivos, 845 pruebas, todas aprobadas |
+| Demostración grabada | [Video de 28 minutos](https://liveitcaedu-my.sharepoint.com/:v:/g/personal/leonel_flores21_itca_edu_sv/IQCAl6VBAnYgTL3vaE6VSOcmAQ4Yy4yjCLeuxX8hq5H_BoE?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=EogSjW) con los cuatro roles (06/12/2026) |
 | Defectos críticos abiertos | 0 |
 | Rendimiento en producción | Listados entre 124 y 150 ms (meta 2 s); PDF 318 ms y Excel 844 ms (meta 5 s) |
 
@@ -101,7 +102,7 @@ Al conectar el `.env` de desarrollo a Supabase, la primera corrida de `npm test`
 | Retraso de desarrollo reduce el tiempo de pruebas | El desarrollo fue rápido; lo que se retrasó fueron las pruebas automatizadas. | Reservar el 20 % para pruebas también aplica a escribirlas, no solo a ejecutarlas. |
 | Datos inconsistentes por no reiniciar la base de datos | Mitigado con `db:reset` y una base de datos de prueba separada. | Separar la base de datos de pruebas desde el día uno. |
 | El servicio gratuito se duerme antes de la demostración | La base de datos gratuita se suspende sin uso; la primera petición tarda más. | Despertar el sistema antes de cada demostración, como dice el manual. |
-| La encargada no asiste a la UAT | Pendiente de cierre con el acta (TC-40). | Agendar con anticipación y grabar una demostración de respaldo. |
+| La encargada no asiste a la UAT | Demostración de respaldo grabada; la UAT (TC-40) queda pendiente de la aprobación final. | Agendar con anticipación y tener siempre el [video de respaldo](https://liveitcaedu-my.sharepoint.com/:v:/g/personal/leonel_flores21_itca_edu_sv/IQCAl6VBAnYgTL3vaE6VSOcmAQ4Yy4yjCLeuxX8hq5H_BoE?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=EogSjW). |
 | Defectos críticos tardíos | Ninguno crítico; los encontrados al final fueron de interfaz y configuración. | La regresión temprana funcionó. |
 
 # 5. Recomendaciones para la siguiente versión
