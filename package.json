@@ -17,7 +17,8 @@
     "start:produccion": "node src/db/migrate.js && node src/server.js",
     "verificar:despliegue": "node scripts/verificar-despliegue.js",
     "docs:pdf": "node scripts/generar-documentos.js",
-    "reportes:ejemplo": "node scripts/generar-reportes-ejemplo.js"
+    "reportes:ejemplo": "node scripts/generar-reportes-ejemplo.js",
+    "docs:excel": "node scripts/generar-registro-defectos-xlsx.js"
   },
   "repository": {
     "type": "git",
