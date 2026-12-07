@@ -256,6 +256,8 @@ code {
 
 .url { overflow-wrap: anywhere; color: var(--accent-ink); }
 
+a.url { font-weight: 500; text-decoration: underline; text-decoration-thickness: 0.6pt; text-underline-offset: 2px; }
+
 pre {
   margin: 0 0 3.5mm;
   padding: 3.5mm 4.5mm;
@@ -399,13 +401,13 @@ td[data-col="0"] { font-weight: 500; }
 .salto { break-before: page; }
 
 /* Tabla de operaciones del acta: columnas de casillas fijas y sin cortar «Con error». */
-table.cols-7 { table-layout: fixed; }
-table.cols-7 th:nth-child(1) { width: 6%; }
-table.cols-7 th:nth-child(2) { width: 29%; }
-table.cols-7 th:nth-child(3) { width: 12%; }
-table.cols-7 th:nth-child(4) { width: 12%; }
-table.cols-7 th:nth-child(5), table.cols-7 th:nth-child(6) { width: 12%; }
-table.cols-7 th:nth-child(7) { width: 17%; }
-table.cols-7 td[data-col="4"], table.cols-7 td[data-col="5"], table.cols-7 td[data-col="6"] { white-space: nowrap; }
-table.cols-7 td { padding-top: 3mm; padding-bottom: 3mm; }
+table.cols-7:has(.casilla) { table-layout: fixed; }
+table.cols-7:has(.casilla) th:nth-child(1) { width: 6%; }
+table.cols-7:has(.casilla) th:nth-child(2) { width: 29%; }
+table.cols-7:has(.casilla) th:nth-child(3) { width: 12%; }
+table.cols-7:has(.casilla) th:nth-child(4) { width: 12%; }
+table.cols-7:has(.casilla) th:nth-child(5), table.cols-7:has(.casilla) th:nth-child(6) { width: 12%; }
+table.cols-7:has(.casilla) th:nth-child(7) { width: 17%; }
+table.cols-7:has(.casilla) td[data-col="4"], table.cols-7:has(.casilla) td[data-col="5"], table.cols-7:has(.casilla) td[data-col="6"] { white-space: nowrap; }
+table.cols-7:has(.casilla) td { padding-top: 3mm; padding-bottom: 3mm; }
 td .casilla:first-child, td br + .casilla { margin-left: 0; }
