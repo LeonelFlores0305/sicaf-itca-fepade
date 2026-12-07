@@ -180,13 +180,16 @@ Los comandos `pg_restore` de abajo se escriben a mano en PowerShell, y antes hay
 pg_restore --list "respaldo-sicaf-AAAA-MM-DD_HHMM.dump"
 ```
 
-**Restaurar producción** (la base vuelve al momento del respaldo):
+**Restaurar producción** (la base vuelve al momento del respaldo). Son dos comandos: el primero arma la lista de lo que se va a restaurar y el segundo restaura.
 
 ```
-pg_restore --dbname="postgresql://...?sslmode=require" --clean --if-exists --no-owner --no-privileges "respaldo-sicaf-AAAA-MM-DD_HHMM.dump"
+pg_restore --list "respaldo-sicaf-AAAA-MM-DD_HHMM.dump" | Select-String -NotMatch -Pattern 'rls_auto_enable', ' SCHEMA - public' | ForEach-Object Line | Set-Content lista-restaurar.txt
+pg_restore --use-list=lista-restaurar.txt --dbname="postgresql://...?sslmode=require" --clean --if-exists --no-owner --no-privileges --single-transaction "respaldo-sicaf-AAAA-MM-DD_HHMM.dump"
 ```
 
-En `--dbname` va la misma cadena de `DATABASE_URL` del `.env`, con `?sslmode=require` al final (Supabase solo acepta conexiones cifradas). Si al terminar no muestra mensajes, la restauración salió bien. Si se agrega `--single-transaction` antes del nombre del archivo, todo se aplica de una vez: si algo falla a la mitad, la base queda como estaba en lugar de quedar restaurada a medias.
+La lista hace falta en Supabase. Supabase crea en el esquema `public` una función propia, `rls_auto_enable()`, de la que depende uno de sus disparadores internos (`ensure_rls`). El respaldo la incluye, y al restaurar sin lista `--clean` intenta borrarla junto con el esquema y falla con «cannot drop function public.rls_auto_enable() because other objects depend on it». La lista deja fuera esa función y el esquema `public`, que ya existen y no son del sistema: se restauran todas las tablas y sus datos, y lo de Supabase queda como está.
+
+En `--dbname` va la misma cadena de `DATABASE_URL` del `.env`, con `?sslmode=require` al final (Supabase solo acepta conexiones cifradas). Con `--single-transaction` todo se aplica de una vez: si algo falla, la base queda exactamente como estaba, nunca restaurada a medias. Si al terminar no muestra mensajes, la restauración salió bien; `lista-restaurar.txt` se puede borrar después.
 
 > **Atención:** al restaurar se pierde todo lo registrado después del respaldo. Si hay datos nuevos que quiera conservar, haga antes otro respaldo. Los respaldos contienen datos reales y hashes de contraseñas: guárdelos fuera del repositorio.
 
