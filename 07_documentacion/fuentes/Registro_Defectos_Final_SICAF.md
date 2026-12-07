@@ -52,7 +52,7 @@ Durante la ejecución de los casos TC-01 a TC-33 (semanas 1 a 4) no se registrar
 | Resultado esperado | «Salir» visible y pulsable. |
 | Resultado obtenido | «Salir» oculto bajo el botón «?». |
 | Causa raíz | El pie de la cuenta ocupaba todo el ancho y el botón de ayuda es fijo en la esquina inferior derecha. |
-| Corrección | Se reserva el espacio del botón de ayuda a la derecha de la cuenta en móvil. Commit c482c67. |
+| Corrección | Se reserva el espacio del botón de ayuda a la derecha de la cuenta en móvil. Commit 3cef706. |
 | Reprueba | Verificado en 390×844, 360×640 y 740×360: «Salir» visible. |
 
 ## BUG-02. El sitio no tiene ícono en la pestaña del navegador
@@ -67,7 +67,7 @@ Durante la ejecución de los casos TC-01 a TC-33 (semanas 1 a 4) no se registrar
 | Resultado esperado | Ícono institucional. |
 | Resultado obtenido | Ícono genérico. |
 | Causa raíz | El index.html declaraba un ícono vacío (`data:,`). |
-| Corrección | Íconos de 32 px, 192 px y para iPhone con el símbolo de ITCA FEPADE. Commit c482c67. |
+| Corrección | Íconos de 32 px, 192 px y para iPhone con el símbolo de ITCA FEPADE. Commit 3cef706. |
 | Reprueba | El ícono aparece en la pestaña tras el despliegue. |
 
 ## BUG-03. El límite de intentos de login contaría a todos los usuarios como uno solo detrás del proxy
@@ -82,7 +82,7 @@ Durante la ejecución de los casos TC-01 a TC-33 (semanas 1 a 4) no se registrar
 | Resultado esperado | Solo se bloquea el cliente que falló. |
 | Resultado obtenido | Bloqueo general (429). |
 | Causa raíz | Express no confiaba en la cabecera X-Forwarded-For del proxy. |
-| Corrección | Variable `TRUST_PROXY` (1 por defecto en producción). Commit 03102e9. |
+| Corrección | Variable `TRUST_PROXY` (1 por defecto en producción). Commit b765fa3. |
 | Reprueba | Pruebas de despliegue y TC-35 en producción aprobados. |
 
 ## BUG-04. Los rangos de fecha dependían de la zona horaria de la sesión de base de datos
@@ -97,7 +97,7 @@ Durante la ejecución de los casos TC-01 a TC-33 (semanas 1 a 4) no se registrar
 | Resultado esperado | Rango exacto en hora de El Salvador. |
 | Resultado obtenido | Registros fuera de rango posibles. |
 | Causa raíz | Los límites del rango se enviaban sin zona horaria explícita. |
-| Corrección | Límites con +00 calculados en la zona de la cafetería; la sesión ya no necesita UTC. Commit 03102e9. |
+| Corrección | Límites con +00 calculados en la zona de la cafetería; la sesión ya no necesita UTC. Commit b765fa3. |
 | Reprueba | Pruebas de reportes y mermas aprobadas. |
 
 ## BUG-05. La conexión SSL a Supabase falla por su certificado propio
@@ -112,7 +112,7 @@ Durante la ejecución de los casos TC-01 a TC-33 (semanas 1 a 4) no se registrar
 | Resultado esperado | Conexión cifrada y verificada. |
 | Resultado obtenido | Error de certificado; el servidor no conecta. |
 | Causa raíz | No había forma de indicar el certificado raíz del proveedor. |
-| Corrección | Variables `PGSSL` y `PGSSL_CA`; la configuración manda sobre los parámetros de la URL. Commit 03102e9. |
+| Corrección | Variables `PGSSL` y `PGSSL_CA`; la configuración manda sobre los parámetros de la URL. Commit b765fa3. |
 | Reprueba | Documentado en el Manual de despliegue. Producción usa Supabase con `PGSSL=true` sin incidencias. |
 
 ## BUG-06. El Kardex no dejaba ver las mermas y producciones recién registradas
@@ -127,7 +127,7 @@ Durante la ejecución de los casos TC-01 a TC-33 (semanas 1 a 4) no se registrar
 | Resultado esperado | Ver la merma de Tomate. |
 | Resultado obtenido | Se mostraba el kardex de Pollo; la merma no estaba a la vista. |
 | Causa raíz | Faltaba una vista de todos los movimientos y la pantalla no recordaba el insumo afectado. |
-| Corrección | Historial de movimientos de todos los insumos al pie del Kardex, con filtros por período, tipo, insumo, usuario y texto (`GET /api/inventario/movimientos`); tras una merma o producción, el Kardex abre el insumo afectado. Commits 5c56e2c y 5f4b57c. |
+| Corrección | Historial de movimientos de todos los insumos al pie del Kardex, con filtros por período, tipo, insumo, usuario y texto (`GET /api/inventario/movimientos`); tras una merma o producción, el Kardex abre el insumo afectado. Commits 5059bb6 y a16abfd. |
 | Reprueba | 16 pruebas nuevas en `tests/inventario/historial.test.js`; verificado en el navegador y en la demostración grabada. |
 
 ## BUG-07. Con el .env apuntando a producción, las pruebas automatizadas se conectaban a Supabase
@@ -142,7 +142,7 @@ Durante la ejecución de los casos TC-01 a TC-33 (semanas 1 a 4) no se registrar
 | Resultado esperado | Las pruebas usan siempre la base local `sicaf_test`. |
 | Resultado obtenido | Las pruebas abrían conexión con Supabase. La protección del nombre `_test` impidió vaciar tablas; la comparación tabla por tabla contra el respaldo previo confirmó que producción no cambió. |
 | Causa raíz | El ayudante de pruebas borraba `DATABASE_URL`, pero `connection.js` vuelve a leer el `.env` y la recuperaba. |
-| Corrección | Las variables `DATABASE_URL` y `PGSSL*` se dejan vacías en lugar de borrarse; además, `db:reset` exige `--confirmar` y respalda antes de borrar una base remota. Commits d4129d6 y 0f547d7. |
+| Corrección | Las variables `DATABASE_URL` y `PGSSL*` se dejan vacías en lugar de borrarse; además, `db:reset` exige `--confirmar` y respalda antes de borrar una base remota. Commits 6bee8f0 y 6bcf42f. |
 | Reprueba | 845 pruebas aprobadas contra `sicaf_test` con el `.env` apuntando a Supabase. |
 
 # 4. Criterios de clasificación
