@@ -1,7 +1,7 @@
 
 Requerimientos Funcionales — SICAF
 
-> Sistema Integral de Control Operativo y Administrativo de la Cafetería ITCA FEPADE Santa Tecla. Stack backend: **Node.js + Express + SQLite** (desarrollo) → PostgreSQL (Supabase/Neon) en despliegue.
+> Sistema Integral de Control Operativo y Administrativo de la Cafetería ITCA FEPADE Santa Tecla. Stack backend: **Node.js + Express + PostgreSQL** (local en desarrollo, Supabase en producción). La primera versión usó SQLite y se migró en el Sprint 5.
 
 Relacionado: [[Reglas_de_Calculo]] · [[Matriz_Trazabilidad]] · [[Plan_Semanas]] · [[Registro_Defectos]]
 

@@ -39,15 +39,16 @@ Roles: Administrador, Bodeguero, Cocinero y Cajero. Salvo las reglas de acceso e
 
 ## Tecnología
 
-| Capa | Instalado | Previsto |
-| --- | --- | --- |
-| API | Node.js, Express | |
-| Base de datos | PostgreSQL (`pg`), local en desarrollo | PostgreSQL (Supabase o Neon) en despliegue |
-| Seguridad | `bcryptjs`, `jsonwebtoken`, `cookie-parser`, `helmet`, `express-rate-limit`, aún sin uso | |
-| Validación | `zod`, aún sin uso | |
-| Reportes | | `pdfkit`, `exceljs`, `csv-stringify` |
-| Pruebas | Jest, Supertest | |
-| Despliegue | | Northflank |
+| Capa | Tecnología |
+| --- | --- |
+| API | Node.js 22+ (CommonJS) y Express 5 |
+| Base de datos | PostgreSQL con `pg`: local en desarrollo y pruebas; Supabase en producción |
+| Seguridad | `bcryptjs` (hash), `jsonwebtoken` en cookie HttpOnly, `helmet` (CSP y cabeceras), `express-rate-limit` (intentos de login) |
+| Validación | `zod` en cada ruta |
+| Reportes | `pdfkit` (PDF), `exceljs` (Excel) y CSV propio |
+| Interfaz | HTML, CSS y JavaScript sin framework, servidos por la misma API |
+| Pruebas | Jest y Supertest, contra una base de datos de prueba separada |
+| Despliegue | Docker en Northflank, con migraciones automáticas al arrancar |
 
 ## Instalación
 
@@ -77,11 +78,15 @@ npm run db:migrar-sqlite                # copia y confirma
 
 El script conserva los ids, ajusta las secuencias y verifica fila por fila y el kardex antes del COMMIT. Si algo no cuadra, no deja nada. El archivo SQLite solo se lee.
 
-Para comprobar que el servidor responde, abre `http://localhost:3000/api/health`. La respuesta esperada es:
+La aplicación queda en `http://localhost:3000`. Para comprobar que la API y la base de datos responden, abre `http://localhost:3000/api/health/bd`; la respuesta esperada es:
 
 ```json
-{ "ok": true }
+{ "ok": true, "bd": true }
 ```
+
+### Usuarios de prueba
+
+El seed crea un usuario por rol: `admin` (Administrador), `bodega` (Bodeguero), `cocina` (Cocinero) y `caja` (Cajero). Las contraseñas están en `src/db/seed.js`; cámbialas antes de un uso real.
 
 ## Despliegue
 
@@ -89,20 +94,19 @@ Paso a paso (Neon o Supabase + Northflank, variables, carga de datos, verificaci
 
 ## Configuración
 
-Las variables se definen en un archivo `.env` en la raíz, que Git ignora. `.env.example` trae la plantilla.
+Las variables se definen en un archivo `.env` en la raíz, que Git ignora. **[`.env.example`](.env.example) es la referencia completa**: explica cada variable, su valor por defecto, sus límites y un ejemplo para Supabase y para Neon. Para trabajar en local basta con copiarlo y completar `PGPASSWORD` y `JWT_SECRET`.
 
-| Variable | Estado | Descripción |
+| Grupo | Variables | Notas |
 | --- | --- | --- |
-| `PORT` | En uso | Puerto del servidor. Valor predeterminado: `3000`. |
-| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` | En uso | Conexión a PostgreSQL. Por defecto `localhost:5432`, usuario `postgres`. |
-| `DATABASE_URL` | Opcional | Cadena de conexión completa; si existe, tiene prioridad sobre las `PG*` (despliegue). |
-| `PGSSL`, `PGSSL_CA`, `PGSSL_REJECT_UNAUTHORIZED` | Producción | SSL. Apagado en `localhost`, obligatorio en Neon/Supabase. Neon: `?sslmode=require` en la URL. Supabase: `PGSSL=true` + `PGSSL_CA`. Ver el manual de despliegue. |
-| `PGSESION_UTC` | Opcional | Fija la sesión de PostgreSQL en UTC. Por defecto sí en local y no con `DATABASE_URL` (poolers). La app funciona igual en ambos casos. |
-| `TRUST_PROXY` | Producción | Proxies delante de la app. Por defecto `1` con `NODE_ENV=production`. |
-| `PGDATABASE_TEST` | Pruebas | BD que usan las pruebas (por defecto `sicaf_test`). Se vacía en cada prueba: su nombre debe terminar en `_test`. |
-| `JWT_SECRET` | Prevista | Clave de firma de los tokens. |
-| `JWT_EXPIRES_IN` | Prevista | Duración de la sesión. |
-| `BCRYPT_ROUNDS` | Prevista | Costo del hash de contraseñas. |
+| Servidor | `PORT`, `NODE_ENV`, `TRUST_PROXY` | Por defecto puerto 3000; en producción, cookie segura y un proxy de confianza. |
+| Base de datos | `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` o `DATABASE_URL` | `DATABASE_URL` (Supabase o Neon) tiene prioridad sobre las `PG*`. |
+| SSL | `PGSSL`, `PGSSL_CA`, `PGSSL_REJECT_UNAUTHORIZED` | Apagado en local; obligatorio en producción. Ver el manual de despliegue. |
+| Conexión | `PG_POOL_MAX`, `PGSESION_UTC` | Opcionales. |
+| Pruebas | `PGDATABASE_TEST` | Su nombre debe terminar en `_test`; las pruebas nunca usan `DATABASE_URL`. |
+| Sesión | `JWT_SECRET` (obligatoria, 32+ caracteres), `JWT_EXPIRES_IN`, `BCRYPT_ROUNDS` | Sin `JWT_SECRET` válida la aplicación no arranca. |
+| Negocio | `ZONA_HORARIA`, `FACTOR_REPOSICION` | America/El_Salvador y 3 por defecto. |
+| Respaldos | `RESPALDO_DIR`, `PG_BIN` | Para `npm run db:respaldo`. |
+| Herramientas | `SICAF_USUARIO`, `SICAF_PASSWORD`, `SQLITE_PATH`, `CHROME_PATH`, `DOCS_HTML` | Solo al usar `verificar:despliegue`, `db:migrar-sqlite` o `docs:pdf`. |
 
 ## Scripts
 
@@ -124,17 +128,29 @@ Las variables se definen en un archivo `.env` en la raíz, que Git ignora. `.env
 
 ```text
 sicaf-itca-fepade/
-├── 01_plan/          Plan del proyecto en PDF
-├── SICAF-Notas/      Vault de Obsidian con la documentación funcional
-├── src/
-│   └── server.js     Punto de entrada de la API
-├── package.json
-└── README.md
+├── src/                    API
+│   ├── server.js           Punto de entrada
+│   ├── app.js              Aplicación Express: seguridad, rutas y errores
+│   ├── routes/             Verbo, URL, permiso y validación de cada endpoint
+│   ├── middlewares/        Sesión, rol, validación, límite de login y errores
+│   ├── controllers/        HTTP → servicio
+│   ├── services/           Reglas de negocio y transacciones
+│   ├── models/             SQL parametrizado por tabla
+│   ├── db/                 Conexión, transacciones, migraciones, seed y verificación del kardex
+│   ├── config/             Permisos por rol, menú y sesión
+│   └── utils/              Fechas, formato, errores, cálculo de producción y exportadores
+├── public/                 Interfaz web (vistas, estilos, componentes, fuentes e imágenes)
+├── tests/                  Pruebas automatizadas por módulo, regresión y despliegue
+├── scripts/                Reset, respaldo, migración desde SQLite, verificación y PDF
+├── legacy/sqlite/          Migraciones de la primera versión, solo como referencia
+├── Dockerfile              Imagen de producción
+├── 01_plan/                Plan del proyecto
+├── 02_casos_prueba/        Matrices de casos y de trazabilidad (Excel)
+├── 03_evidencias/          Evidencias semanales con capturas
+├── 04_defectos/            Registro de defectos final (PDF)
+├── 07_documentacion/       Manuales, acta UAT y lecciones aprendidas (PDF) y sus fuentes
+└── SICAF-Notas/            Requerimientos, reglas, casos de prueba y bitácora (Obsidian)
 ```
-
-Estructura prevista para el código: `src/{routes,controllers,middlewares,services,db,utils}`, `tests/` y `scripts/`.
-
-Carpetas previstas para los entregables: `02_casos_prueba/`, `03_evidencias/`, `04_defectos/`, `05_reportes_generados/`, `06_seed_data/` y `07_documentacion/`. Git no las incluye mientras estén vacías, por lo que no aparecen al clonar.
 
 ## Plan de entrega
 
@@ -158,11 +174,18 @@ Criterios de aprobación del MVP:
 
 | Documento | Contenido |
 | --- | --- |
+| [Manual de usuario](07_documentacion/Manual_Usuario_SICAF.pdf) | Uso diario por rol, paso a paso |
+| [Manual técnico](07_documentacion/Manual_Tecnico_SICAF.pdf) | Arquitectura, modelo de datos, seguridad, API, pruebas y mantenimiento |
+| [Manual de despliegue](07_documentacion/Manual_Despliegue_SICAF.pdf) | Supabase, Northflank, variables, verificación, respaldo y vuelta atrás |
+| [Acta de UAT](07_documentacion/Acta_UAT_SICAF.pdf) | Formato de aceptación de usuario (TC-40) |
+| [Lecciones aprendidas](07_documentacion/Lecciones_Aprendidas_SICAF.pdf) | Qué funcionó, qué mejorar y recomendaciones |
+| [Registro de defectos final](04_defectos/Registro_Defectos_Final_SICAF.pdf) | Los 7 defectos, su causa, corrección y reprueba |
 | [Requerimientos funcionales](SICAF-Notas/01_Requerimientos_y_Reglas/Requerimientos_Funcionales.md) | RF, RNF, criterios de aceptación y matriz de permisos |
 | [Reglas de cálculo](SICAF-Notas/01_Requerimientos_y_Reglas/Reglas_de_Calculo.md) | Datos de prueba, fórmulas y resultados esperados |
-| [Matriz de trazabilidad](SICAF-Notas/02_Casos_de_Prueba/Matriz_Trazabilidad.md) | Relación entre requerimientos y casos de prueba |
+| [Matriz de trazabilidad](SICAF-Notas/02_Casos_de_Prueba/Matriz_Trazabilidad.md) | Relación entre requerimientos y casos de prueba, con su estado |
 | [Plan de semanas](SICAF-Notas/03_Bitacora_Desarrollo/Plan_Semanas.md) | Tareas, entregables, riesgos y definición de terminado |
-| [Registro de defectos](SICAF-Notas/04_Defectos_y_Bugs/Registro_Defectos.md) | Clasificación, estados y plantillas de defectos |
+
+Los PDF se editan en `07_documentacion/fuentes/` (Markdown) y se regeneran con `npm run docs:pdf`.
 
 ## Autor
 
