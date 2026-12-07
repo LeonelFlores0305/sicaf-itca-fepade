@@ -169,6 +169,11 @@ npm run db:respaldo
 
 Guarda la estructura y los datos del esquema `public` en un archivo `respaldo-sicaf-AAAA-MM-DD_HHMM.dump` dentro de la carpeta `RESPALDO_DIR` del `.env` (si no se define, `Documents\Respaldos-SICAF`). No modifica la base de datos y nunca sobrescribe un respaldo anterior.
 
+Los comandos `pg_restore` de abajo se escriben a mano en PowerShell, y antes hay que preparar dos cosas:
+
+- **Que Windows encuentre `pg_restore`.** El instalador de PostgreSQL no lo agrega al PATH: si PowerShell responde «pg_restore no se reconoce como nombre de un cmdlet», agréguelo para esa ventana con `$env:Path += ";C:\Program Files\PostgreSQL\<versión>\bin"`, o escriba la ruta completa del programa (`& "C:\Program Files\PostgreSQL\<versión>\bin\pg_restore.exe" ...`).
+- **Estar en la carpeta del respaldo.** El comando usa solo el nombre del archivo, así que primero entre a la carpeta `RESPALDO_DIR` con `cd`, o escriba la ruta completa del archivo entre comillas.
+
 **Revisar un respaldo** (solo lee el archivo; deben aparecer las 12 tablas):
 
 ```
@@ -180,6 +185,8 @@ pg_restore --list "respaldo-sicaf-AAAA-MM-DD_HHMM.dump"
 ```
 pg_restore --dbname="postgresql://...?sslmode=require" --clean --if-exists --no-owner --no-privileges "respaldo-sicaf-AAAA-MM-DD_HHMM.dump"
 ```
+
+En `--dbname` va la misma cadena de `DATABASE_URL` del `.env`, con `?sslmode=require` al final (Supabase solo acepta conexiones cifradas). Si al terminar no muestra mensajes, la restauración salió bien. Si se agrega `--single-transaction` antes del nombre del archivo, todo se aplica de una vez: si algo falla a la mitad, la base queda como estaba en lugar de quedar restaurada a medias.
 
 > **Atención:** al restaurar se pierde todo lo registrado después del respaldo. Si hay datos nuevos que quiera conservar, haga antes otro respaldo. Los respaldos contienen datos reales y hashes de contraseñas: guárdelos fuera del repositorio.
 
