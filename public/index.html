@@ -546,6 +546,12 @@
           </form>
           <p class="error-campo" id="error-mermas-filtro" hidden></p>
 
+          <div class="buscador" data-help="Filtra las mermas del período por insumo, tipo, motivo o quién la registró." hidden>
+            <label class="solo-lector" for="buscar-mermas">Buscar insumo, motivo, tipo o quién registró</label>
+            <svg class="icono buscador-icono" aria-hidden="true"><use href="#i-buscar"/></svg>
+            <input id="buscar-mermas" type="search" data-buscar-en="filas-mermas" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Buscar insumo, motivo, tipo o quién registró…">
+            <p class="buscador-estado" role="status" aria-live="polite"></p>
+          </div>
           <table class="tabla" id="tabla-mermas" data-help="Mermas del período, con su tipo, motivo y quién las registró." hidden>
             <thead>
               <tr>
