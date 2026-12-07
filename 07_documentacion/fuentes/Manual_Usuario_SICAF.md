@@ -46,6 +46,7 @@ Cada persona ve en su menú solo los módulos de su puesto. La marca **Lectura**
 - **En teléfono o tableta:** pulse **Menú** en la parte superior. Para cerrarlo, pulse la X o elija un módulo.
 - **Tema claro u oscuro:** el botón del sol o la luna cambia los colores; la elección se recuerda en ese equipo.
 - **Ayuda en pantalla:** pulse el botón **?** (esquina inferior derecha) o **Ctrl + Q**. Cada elemento con ayuda queda marcado; pase el cursor o toque para leer qué hace.
+- **Buscar en las listas:** Insumos, Recetas, Producción y Compras tienen un campo **Buscar** sobre su tabla. Escriba parte de lo que busca (no importan mayúsculas ni tildes; con varias palabras, la fila debe tener todas) y la lista se filtra al momento, con el conteo «2 de 5» al lado. **Escape** o la × borran la búsqueda.
 
 ## 2.3 Cerrar sesión
 
