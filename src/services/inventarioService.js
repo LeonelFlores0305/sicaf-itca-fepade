@@ -10,6 +10,7 @@ const movimientoModel = require('../models/movimientoModel');
 const productoModel = require('../models/productoModel');
 const { compararNombres, redondear } = require('../utils/formato');
 const { ConflictError, NotFoundError, StockInsuficienteError } = require('../utils/errores');
+const { rangoUtcEntre } = require('../utils/fechas');
 
 const SENTIDO_POR_TIPO = { ENTRADA: 1, SALIDA: -1, PRODUCCION: -1, MERMA: -1 };
 
@@ -113,8 +114,26 @@ async function kardex(productoId) {
   return { producto, movimientos, totales: { ...totales, saldo: producto.stock_actual } };
 }
 
+// Tope de filas del historial general: el resto se alcanza acotando fechas o filtros.
+const LIMITE_HISTORIAL = 300;
+
+// Historial general (todos los insumos): entradas, salidas, producción, mermas y ajustes del período,
+// con filtros opcionales por tipo, insumo, usuario y texto. Lo más reciente primero.
+async function historialMovimientos({ desde, hasta, tipo, producto_id: productoId, usuario, buscar }) {
+  const { inicio, fin } = rangoUtcEntre(desde, hasta);
+  const filtro = { inicio, fin, tipo, productoId, usuario, buscar };
+  const [movimientos, total, usuarios] = await Promise.all([
+    movimientoModel.buscarHistorial(filtro, LIMITE_HISTORIAL),
+    movimientoModel.contarHistorial(filtro),
+    movimientoModel.usuariosEntre(inicio, fin),
+  ]);
+  return { desde, hasta, movimientos, total, limite: LIMITE_HISTORIAL, usuarios };
+}
+
 module.exports = {
   aplicarMovimiento,
+  historialMovimientos,
+  LIMITE_HISTORIAL,
   registrarEntrada,
   registrarSalida,
   listarExistencias,

@@ -313,6 +313,67 @@
           </table>
           <p class="estado" id="estado-historial" role="status" hidden></p>
         </section>
+
+        <!-- Historial general: todos los insumos. Entradas, salidas, producción, mermas y ajustes en un solo lugar. -->
+        <section class="historial-general" id="historial-general" data-help="Todos los movimientos de inventario de todos los insumos: entradas, salidas, producción, mermas y ajustes, con quién los registró. Filtra por fechas, tipo, insumo, usuario o texto." aria-labelledby="titulo-historial-general" hidden>
+          <div class="historial-cabecera">
+            <h2 id="titulo-historial-general">Historial de movimientos</h2>
+            <p class="titulo-nota" id="nota-historial-general" aria-live="polite"></p>
+          </div>
+          <form class="filtro-rango filtro-movimientos" id="filtro-movimientos" novalidate>
+            <div class="campo campo-periodo">
+              <label for="movgen-periodo">Período</label>
+              <div class="calendario" data-calendario="rango" data-id="movgen-periodo" data-desde="movgen-desde" data-hasta="movgen-hasta" data-describe="error-filtro-movimientos"></div>
+              <input id="movgen-desde" name="desde" type="hidden">
+              <input id="movgen-hasta" name="hasta" type="hidden">
+            </div>
+            <div class="campo">
+              <label for="movgen-tipo">Tipo</label>
+              <select id="movgen-tipo" name="tipo">
+                <option value="">Todos</option>
+                <option value="ENTRADA">Entrada</option>
+                <option value="SALIDA">Salida</option>
+                <option value="PRODUCCION">Producción</option>
+                <option value="MERMA">Merma</option>
+                <option value="AJUSTE">Ajuste</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="movgen-producto">Insumo</label>
+              <select id="movgen-producto" name="producto_id"><option value="">Todos</option></select>
+            </div>
+            <div class="campo">
+              <label for="movgen-usuario">Usuario</label>
+              <select id="movgen-usuario" name="usuario"><option value="">Todos</option></select>
+            </div>
+            <div class="campo campo-buscar">
+              <label for="movgen-buscar">Buscar</label>
+              <input id="movgen-buscar" name="buscar" type="search" maxlength="100" autocomplete="off" placeholder="Insumo, detalle, familia o usuario">
+            </div>
+            <div class="filtro-acciones">
+              <button class="boton boton-auto boton-secundario" type="submit">Consultar</button>
+              <button class="accion" id="limpiar-filtro-movimientos" type="button">Limpiar</button>
+            </div>
+          </form>
+          <p class="error-campo" id="error-filtro-movimientos" hidden></p>
+          <table class="tabla" id="tabla-movimientos-general" hidden>
+            <thead>
+              <tr>
+                <th scope="col">Fecha</th>
+                <th scope="col">Insumo</th>
+                <th scope="col">Movimiento</th>
+                <th scope="col" class="num">Entrada</th>
+                <th scope="col" class="num">Salida</th>
+                <th scope="col" class="num">Saldo</th>
+                <th scope="col">Usuario</th>
+                <th scope="col">Detalle</th>
+              </tr>
+            </thead>
+            <tbody id="filas-movimientos-general"></tbody>
+          </table>
+          <p class="estado" id="estado-movimientos-general" role="status"></p>
+          <button class="accion estado-accion" id="reintentar-movimientos-general" type="button" hidden>Reintentar</button>
+        </section>
       </section>
 
       <!-- Recetas (RF-06): ingredientes y cantidad por porción. -->
