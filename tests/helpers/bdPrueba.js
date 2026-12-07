@@ -13,7 +13,12 @@ function asegurarNombreDePrueba(nombre) {
 // Debe llamarse antes de la primera consulta: el pool se crea con estas variables al primer uso.
 function configurarEntornoPrueba() {
   asegurarNombreDePrueba(BD_PRUEBA);
-  delete process.env.DATABASE_URL; // si existiera, apuntaría a la BD de desarrollo o producción
+  // Vacías y no borradas: connection.js vuelve a llamar a dotenv.config(), que rellena las variables
+  // que no existen. Con delete, DATABASE_URL del .env (Supabase) volvería y las pruebas irían a producción.
+  process.env.DATABASE_URL = '';
+  process.env.PGSSL = '';
+  process.env.PGSSL_REJECT_UNAUTHORIZED = '';
+  process.env.PGSSL_CA = '';
   process.env.PGDATABASE = BD_PRUEBA;
   process.env.JWT_SECRET = 'secreto-de-pruebas-con-mas-de-32-caracteres';
   process.env.JWT_EXPIRES_IN = '30m';
