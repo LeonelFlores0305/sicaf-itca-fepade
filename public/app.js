@@ -153,7 +153,7 @@ function mostrarLogin({ aviso = '', error = '' } = {}) {
   vistaLogin.hidden = false;
   filas.replaceChildren();
   elemento('filas-usuarios').replaceChildren();
-  ['filas-existencias', 'filas-historial', 'filas-recetas', 'receta-ingredientes', 'filas-consumo', 'filas-producciones', 'filas-detalle-produccion', 'filas-mermas', 'filas-totales-mermas', 'reporte-secciones', 'reporte-resumen'].forEach((id) => elemento(id).replaceChildren());
+  ['filas-existencias', 'filas-historial', 'filas-movimientos-general', 'filas-recetas', 'receta-ingredientes', 'filas-consumo', 'filas-producciones', 'filas-detalle-produccion', 'filas-mermas', 'filas-totales-mermas', 'reporte-secciones', 'reporte-resumen'].forEach((id) => elemento(id).replaceChildren());
   existencias = [];
   recetas = [];
   insumoKardex = null;
@@ -1180,7 +1180,8 @@ async function cargarKardex() {
     }
     pintarExistencias();
     if (escribe) pintarOpcionesMovimiento();
-    if (insumoKardex) await cargarKardexDe(insumoKardex);
+    // El historial general maneja sus propios errores: si falla, el kardex del insumo igual se ve.
+    await Promise.all([insumoKardex ? cargarKardexDe(insumoKardex) : null, iniciarHistorialGeneral()]);
   } catch {
     if (carga !== cargaVigente) return;
     nota.textContent = '';
@@ -1188,6 +1189,121 @@ async function cargarKardex() {
     estado.textContent = 'No se pudieron cargar las existencias.';
     elemento('reintentar-existencias').hidden = false;
   }
+}
+
+/* ---------- Historial general de movimientos: todos los insumos, con filtros ---------- */
+
+const filtroMovimientos = elemento('filtro-movimientos');
+const selectTipoHistorial = elemento('movgen-tipo');
+const selectInsumoHistorial = elemento('movgen-producto');
+const selectUsuarioHistorial = elemento('movgen-usuario');
+
+// Por defecto, la última semana: lo recién registrado (una merma, una producción) siempre se ve.
+const haceDias = (dias) => {
+  const [anio, mes, dia] = hoyIso().split('-').map(Number);
+  return new Date(Date.UTC(anio, mes - 1, dia - dias)).toISOString().slice(0, 10);
+};
+
+function periodoPorDefectoHistorial() {
+  filtroMovimientos.elements.desde.value = haceDias(6);
+  filtroMovimientos.elements.hasta.value = hoyIso();
+}
+
+// Rellena un <select> con «Todos» y las opciones dadas, conservando la elección si sigue existiendo.
+function pintarOpcionesFiltro(select, opciones) {
+  const elegido = select.value;
+  const todos = new Option('Todos', '');
+  select.replaceChildren(todos, ...opciones.map(([valor, texto]) => new Option(texto, String(valor))));
+  select.value = opciones.some(([valor]) => String(valor) === elegido) ? elegido : '';
+}
+
+function crearFilaMovimientoGeneral(movimiento) {
+  const fila = document.createElement('tr');
+  const cantidad = conUnidadDe(movimiento, movimiento.cantidad);
+  const detalle = movimiento.observacion ?? REFERENCIAS[movimiento.referencia_tipo] ?? '—';
+  const celdaInsumo = document.createElement('td');
+  celdaInsumo.dataset.etiqueta = 'Insumo';
+  celdaInsumo.className = 'celda-nombre';
+  // El nombre abre el kardex de ese insumo, arriba, con su saldo en el tiempo.
+  celdaInsumo.append(
+    crearAccion(movimiento.insumo, `Ver el kardex de ${movimiento.insumo}`, 'accion enlace-insumo', () =>
+      elegirInsumo(movimiento.producto_id, { desplazar: true })
+    )
+  );
+  fila.append(
+    crearCelda(fechaLocal(movimiento.fecha), 'Fecha'),
+    celdaInsumo,
+    crearCelda(TIPOS_MOVIMIENTO[movimiento.tipo] ?? movimiento.tipo, 'Movimiento', `tipo-movimiento tipo-${movimiento.tipo.toLowerCase()}`),
+    crearCelda(movimiento.sentido === 1 ? cantidad : '—', 'Entrada', movimiento.sentido === 1 ? 'num' : 'num sin-dato'),
+    crearCelda(movimiento.sentido === -1 ? cantidad : '—', 'Salida', movimiento.sentido === -1 ? 'num' : 'num sin-dato'),
+    crearCelda(conUnidadDe(movimiento, movimiento.saldo_resultante), 'Saldo', 'num celda-saldo'),
+    crearCelda(movimiento.usuario ?? 'Sistema', 'Usuario', movimiento.usuario ? '' : 'sin-dato'),
+    crearCelda(detalle, 'Detalle', detalle === '—' ? 'sin-dato' : '')
+  );
+  return fila;
+}
+
+async function cargarHistorialGeneral() {
+  const carga = cargaVigente;
+  const tabla = elemento('tabla-movimientos-general');
+  const estado = elemento('estado-movimientos-general');
+  const notaHistorial = elemento('nota-historial-general');
+  mostrarError(elemento('error-filtro-movimientos'), '');
+  elemento('reintentar-movimientos-general').hidden = true;
+  estado.hidden = false;
+  estado.textContent = 'Cargando movimientos…';
+
+  // Solo los filtros con valor: los vacíos significan «todos».
+  const consulta = new URLSearchParams();
+  for (const [campo, valor] of new FormData(filtroMovimientos)) {
+    if (String(valor).trim()) consulta.set(campo, String(valor).trim());
+  }
+
+  try {
+    const resultado = await pedirApi(`/api/inventario/movimientos?${consulta}`);
+    if (!resultado || carga !== cargaVigente) return;
+    if (resultado.status === 422) {
+      estado.hidden = true;
+      tabla.hidden = true;
+      mostrarError(elemento('error-filtro-movimientos'), resultado.datos.error.details.map((d) => d.mensaje).join(' '));
+      return;
+    }
+    if (!resultado.ok) throw new Error(resultado.datos.error.message);
+
+    const { movimientos, total, limite, usuarios } = resultado.datos;
+    pintarOpcionesFiltro(selectUsuarioHistorial, usuarios.map((u) => [u, u]));
+    notaHistorial.textContent =
+      total > movimientos.length
+        ? `${total} movimientos · se muestran los ${limite} más recientes; acota el período o los filtros para ver el resto.`
+        : `${plural(total, 'movimiento', 'movimientos')} en el período`;
+    elemento('filas-movimientos-general').replaceChildren(...movimientos.map(crearFilaMovimientoGeneral));
+    tabla.hidden = total === 0;
+    estado.hidden = total > 0;
+    estado.textContent = 'No hay movimientos con esos filtros en el período.';
+  } catch {
+    if (carga !== cargaVigente) return;
+    tabla.hidden = true;
+    notaHistorial.textContent = '';
+    estado.textContent = 'No se pudo cargar el historial de movimientos.';
+    elemento('reintentar-movimientos-general').hidden = false;
+  }
+}
+
+// Al entrar al Kardex: período por defecto la primera vez y la lista de insumos al día.
+async function iniciarHistorialGeneral() {
+  elemento('historial-general').hidden = false;
+  if (!filtroMovimientos.elements.desde.value) periodoPorDefectoHistorial();
+  pintarOpcionesFiltro(selectInsumoHistorial, existencias.map((p) => [p.id, p.nombre]));
+  await cargarHistorialGeneral();
+}
+
+function limpiarFiltroMovimientos() {
+  periodoPorDefectoHistorial();
+  selectTipoHistorial.value = '';
+  selectInsumoHistorial.value = '';
+  selectUsuarioHistorial.value = '';
+  filtroMovimientos.elements.buscar.value = '';
+  cargarHistorialGeneral();
 }
 
 async function registrarMovimiento(evento) {
@@ -1254,7 +1370,7 @@ async function registrarMovimiento(evento) {
     await cargarExistencias();
     pintarExistencias();
     pintarOpcionesMovimiento();
-    await cargarKardexDe(guardado.id);
+    await Promise.all([cargarKardexDe(guardado.id), cargarHistorialGeneral()]);
     // Si el insumo quedó en alerta, el aviso flotante lo dice en su propio tono: pide la siguiente acción.
     if (guardado.en_alerta) Avisos.aviso(`${TIPOS_MOVIMIENTO[movimiento.tipo]} registrada · stock mínimo`, `${mensaje} Está en su mínimo o por debajo.`);
   } catch {
@@ -2293,6 +2409,8 @@ async function registrarProduccion(evento) {
     }
 
     const { produccion, saldos } = resultado.datos;
+    // Al abrir el Kardex se verá el primer ingrediente descontado; todos aparecen en el historial general.
+    insumoKardex = saldos[0]?.producto_id ?? insumoKardex;
     const enAlerta = saldos.filter((s) => s.en_alerta).map((s) => s.insumo);
     sellarAceptado(formProduccion, `Registradas ${plural(produccion.porciones, 'porción', 'porciones')} de ${produccion.receta}.`);
     campoPorciones.value = '';
@@ -2560,6 +2678,8 @@ async function registrarMerma(evento) {
     }
 
     const { merma, producto: guardado } = resultado.datos;
+    // Al abrir el Kardex se verá este insumo con la merma arriba (y en el historial general).
+    insumoKardex = guardado.id;
     const mensaje = `${conUnidadDe(merma, merma.cantidad)} de ${merma.insumo}. Queda ${conUnidadDe(guardado, guardado.stock_actual)}.`;
     sellarAceptado(formMerma, `Merma registrada: ${mensaje}`);
     cantidadMerma.value = '';
@@ -3835,6 +3955,15 @@ filtroMermas.addEventListener('submit', (evento) => {
   cargarHistorialMermas();
 });
 elemento('reintentar-mermas').addEventListener('click', cargarHistorialMermas);
+
+filtroMovimientos.addEventListener('submit', (evento) => {
+  evento.preventDefault();
+  cargarHistorialGeneral();
+});
+// Tipo, insumo y usuario consultan al elegirlos; el texto, al pulsar Enter o «Consultar».
+[selectTipoHistorial, selectInsumoHistorial, selectUsuarioHistorial].forEach((select) => select.addEventListener('change', cargarHistorialGeneral));
+elemento('limpiar-filtro-movimientos').addEventListener('click', limpiarFiltroMovimientos);
+elemento('reintentar-movimientos-general').addEventListener('click', cargarHistorialGeneral);
 
 // Cada período se pide al elegirlo: no hace falta un botón "Consultar".
 filtroPeriodo.addEventListener('change', cargarDatosPanel);
