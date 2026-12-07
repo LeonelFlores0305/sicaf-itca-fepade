@@ -156,6 +156,8 @@ function mostrarLogin({ aviso = '', error = '' } = {}) {
   ['filas-existencias', 'filas-historial', 'filas-movimientos-general', 'filas-recetas', 'receta-ingredientes', 'filas-consumo', 'filas-producciones', 'filas-detalle-produccion', 'filas-mermas', 'filas-totales-mermas', 'reporte-secciones', 'reporte-resumen'].forEach((id) => elemento(id).replaceChildren());
   existencias = [];
   recetas = [];
+  // Búsquedas vacías: la siguiente persona que entre ve las listas completas.
+  Buscador.limpiarTodos();
   insumoKardex = null;
   recetaVista = null;
   recetaProduccion = null;

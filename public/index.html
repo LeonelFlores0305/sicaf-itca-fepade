@@ -20,6 +20,7 @@
   <script src="componentes/desplegable.js" defer></script>
   <script src="componentes/graficos.js" defer></script>
   <script src="componentes/ayuda.js" defer></script>
+  <script src="componentes/buscador.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -59,6 +60,7 @@
     <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
     <symbol id="i-externo" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
     <symbol id="i-flecha-izq" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-buscar" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></symbol>
     <symbol id="i-descarga" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
   </svg>
 
@@ -181,6 +183,12 @@
       </div>
 
       <section id="vista-insumos" aria-label="Listado de insumos" hidden>
+        <div class="buscador" data-help="Escribe para filtrar la lista: nombre, familia o unidad. Escape borra la búsqueda." hidden>
+          <label class="solo-lector" for="buscar-insumos">Buscar insumo, familia o unidad</label>
+          <svg class="icono buscador-icono" aria-hidden="true"><use href="#i-buscar"/></svg>
+          <input id="buscar-insumos" type="search" data-buscar-en="filas-insumos" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Buscar insumo, familia o unidad…">
+          <p class="buscador-estado" role="status" aria-live="polite"></p>
+        </div>
         <table class="tabla" id="tabla-insumos" data-help="Lista de insumos con su unidad, stock actual y stock mínimo. Usa «Editar» para cambiar sus datos." hidden>
           <thead>
             <tr>
@@ -379,6 +387,12 @@
       <!-- Recetas (RF-06): ingredientes y cantidad por porción. -->
       <section class="dos-columnas" id="vista-recetas" aria-labelledby="titulo-vista" hidden>
         <div>
+          <div class="buscador" data-help="Escribe parte del nombre de la receta para encontrarla. Escape borra la búsqueda." hidden>
+            <label class="solo-lector" for="buscar-recetas">Buscar receta</label>
+            <svg class="icono buscador-icono" aria-hidden="true"><use href="#i-buscar"/></svg>
+            <input id="buscar-recetas" type="search" data-buscar-en="filas-recetas" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Buscar receta…">
+            <p class="buscador-estado" role="status" aria-live="polite"></p>
+          </div>
           <table class="tabla" id="tabla-recetas" data-help="Recetas registradas. «Ver» la abre en grande; «Editar» y «Eliminar» piden confirmación antes de guardar." hidden>
             <thead>
               <tr>
@@ -474,6 +488,12 @@
               </div>
             </div>
             <p class="error-campo" id="error-prod-fecha" hidden></p>
+            <div class="buscador" data-help="Filtra las producciones del día por receta, hora o persona que la registró." hidden>
+              <label class="solo-lector" for="buscar-producciones">Buscar receta, hora o quién registró</label>
+              <svg class="icono buscador-icono" aria-hidden="true"><use href="#i-buscar"/></svg>
+              <input id="buscar-producciones" type="search" data-buscar-en="filas-producciones" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Buscar receta, hora o quién registró…">
+              <p class="buscador-estado" role="status" aria-live="polite"></p>
+            </div>
             <table class="tabla" id="tabla-producciones" data-help="Producciones del día elegido. Haz clic en una para ver lo que consumió." hidden>
               <thead>
                 <tr>
@@ -748,6 +768,12 @@
           <section class="por-comprar" aria-labelledby="titulo-por-comprar">
             <h2 class="titulo-seccion" id="titulo-por-comprar">Por comprar ahora</h2>
             <p class="ayuda-campo" id="nota-por-comprar"></p>
+            <div class="buscador" data-help="Filtra los insumos por comprar por nombre o familia." hidden>
+              <label class="solo-lector" for="buscar-por-comprar">Buscar insumo o familia</label>
+              <svg class="icono buscador-icono" aria-hidden="true"><use href="#i-buscar"/></svg>
+              <input id="buscar-por-comprar" type="search" data-buscar-en="filas-por-comprar" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Buscar insumo o familia…">
+              <p class="buscador-estado" role="status" aria-live="polite"></p>
+            </div>
             <table class="tabla tabla-compacta" id="tabla-por-comprar" data-help="Insumos que conviene pedir, con la cantidad sugerida. «Pedir» prepara la requisición." hidden>
               <thead>
                 <tr>
@@ -766,6 +792,12 @@
 
           <section aria-labelledby="titulo-requisiciones">
             <h2 class="titulo-seccion" id="titulo-requisiciones">Requisiciones emitidas</h2>
+            <div class="buscador" data-help="Filtra las requisiciones por número de orden, proveedor, tipo de pedido o fecha." hidden>
+              <label class="solo-lector" for="buscar-requisiciones">Buscar orden, proveedor o fecha</label>
+              <svg class="icono buscador-icono" aria-hidden="true"><use href="#i-buscar"/></svg>
+              <input id="buscar-requisiciones" type="search" data-buscar-en="filas-requisiciones" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Buscar orden, proveedor o fecha…">
+              <p class="buscador-estado" role="status" aria-live="polite"></p>
+            </div>
             <table class="tabla" id="tabla-requisiciones" data-help="Órdenes de compra ya emitidas. Descárgalas en CSV o Excel." hidden>
               <thead>
                 <tr>
