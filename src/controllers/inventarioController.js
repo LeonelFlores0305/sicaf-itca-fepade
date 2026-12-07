@@ -24,4 +24,8 @@ async function kardex(req, res) {
   res.json(await inventarioService.kardex(req.params.id));
 }
 
-module.exports = { listar, alertas, registrarEntrada, registrarSalida, kardex };
+async function historial(req, res) {
+  res.json(await inventarioService.historialMovimientos(req.query));
+}
+
+module.exports = { listar, alertas, registrarEntrada, registrarSalida, kardex, historial };

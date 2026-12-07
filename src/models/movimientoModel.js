@@ -99,4 +99,70 @@ function listarEntre(inicio, fin) {
   );
 }
 
-module.exports = { registrar, buscarPorId, listarPorProducto, saldoAntesDe, listarPorProductoEntre, resumenPorProductoEntre, listarEntre };
+// ---- Historial general: todos los insumos, con filtros ----
+
+// % y _ son comodines de LIKE: se escapan para que «50%» o «a_b» se busquen tal cual.
+const escaparLike = (texto) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+// WHERE común del historial y su conteo. $1 = inicio y $2 = fin (texto UTC); el resto, solo si llega.
+function filtroHistorial({ inicio, fin, tipo, productoId, usuario, buscar }) {
+  const parametros = [inicio, fin];
+  const condiciones = ['m.fecha >= $1', 'm.fecha < $2'];
+  const siguiente = (valor) => {
+    parametros.push(valor);
+    return `$${parametros.length}`;
+  };
+  if (tipo) condiciones.push(`m.tipo = ${siguiente(tipo)}`);
+  if (productoId) condiciones.push(`m.producto_id = ${siguiente(productoId)}`);
+  if (usuario) condiciones.push(`u.username = ${siguiente(usuario)}`);
+  if (buscar) {
+    const patron = siguiente(`%${escaparLike(buscar)}%`);
+    condiciones.push(
+      `(p.nombre ILIKE ${patron} OR m.observacion ILIKE ${patron} OR u.username ILIKE ${patron} OR p.familia ILIKE ${patron})`
+    );
+  }
+  return { where: condiciones.join(' AND '), parametros };
+}
+
+const ORIGEN_HISTORIAL = `movimientos_inventario m
+  JOIN productos p ON p.id = m.producto_id
+  LEFT JOIN usuarios u ON u.id = m.usuario_id`;
+
+// Lo más reciente primero: es lo que se acaba de registrar (una merma, una producción…).
+function buscarHistorial(filtro, limite) {
+  const { where, parametros } = filtroHistorial(filtro);
+  return todas(
+    `SELECT ${COLUMNAS_PUBLICAS}, p.nombre AS insumo, p.unidad
+     FROM ${ORIGEN_HISTORIAL} WHERE ${where}
+     ORDER BY m.fecha DESC, m.id DESC LIMIT ${Number(limite)}`,
+    parametros
+  );
+}
+
+async function contarHistorial(filtro) {
+  const { where, parametros } = filtroHistorial(filtro);
+  return (await una(`SELECT COUNT(*) AS total FROM ${ORIGEN_HISTORIAL} WHERE ${where}`, parametros)).total;
+}
+
+// Quién registró movimientos en el período: alimenta el filtro por usuario.
+async function usuariosEntre(inicio, fin) {
+  const filas = await todas(
+    `SELECT DISTINCT u.username FROM movimientos_inventario m JOIN usuarios u ON u.id = m.usuario_id
+     WHERE m.fecha >= $1 AND m.fecha < $2 ORDER BY u.username`,
+    [inicio, fin]
+  );
+  return filas.map((f) => f.username);
+}
+
+module.exports = {
+  registrar,
+  buscarPorId,
+  listarPorProducto,
+  saldoAntesDe,
+  listarPorProductoEntre,
+  resumenPorProductoEntre,
+  listarEntre,
+  buscarHistorial,
+  contarHistorial,
+  usuariosEntre,
+};
