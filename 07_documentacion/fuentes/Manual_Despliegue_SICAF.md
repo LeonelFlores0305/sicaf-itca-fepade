@@ -191,6 +191,8 @@ La lista hace falta en Supabase. Supabase crea en el esquema `public` una funci�
 
 En `--dbname` va la misma cadena de `DATABASE_URL` del `.env`, con `?sslmode=require` al final (Supabase solo acepta conexiones cifradas). Con `--single-transaction` todo se aplica de una vez: si algo falla, la base queda exactamente como estaba, nunca restaurada a medias. Si al terminar no muestra mensajes, la restauración salió bien; `lista-restaurar.txt` se puede borrar después.
 
+> **Prueba en producción (7 de diciembre de 2026):** se tomó un respaldo a las 8:45 y después se registró una salida de prueba de Tomate (22.5 lb). Al restaurar con los dos comandos de arriba, la salida desapareció del kardex: la base volvió a los 18 movimientos del respaldo, con los mismos 4 usuarios, 6 insumos, 2 recetas, 3 producciones, 4 mermas y 1 requisición. Los objetos de Supabase siguieron en su lugar y `npm run verificar:despliegue` terminó con «todo correcto».
+
 > **Atención:** al restaurar se pierde todo lo registrado después del respaldo. Si hay datos nuevos que quiera conservar, haga antes otro respaldo. Los respaldos contienen datos reales y hashes de contraseñas: guárdelos fuera del repositorio.
 
 Si el despliegue falla el día de la demostración: en Northflank, vuelva a desplegar el último build que funcionaba; como plan B, quite `DATABASE_URL` del `.env` y ejecute `npm run dev` con la base de datos local.
