@@ -1,6 +1,6 @@
 Relacionado: [[Requerimientos_Funcionales]] · [[Matriz_Trazabilidad]]
 
-> Archivo de destino en el repositorio: `06_seed_data/seed-data.sql` y script `reset-db.sh` (recarga el seed antes de cada ciclo de pruebas).
+> Implementación en el repositorio: el seed está en `src/db/seed.js` (contraseñas con hash bcrypt) y se recarga con `npm run db:reset` (`scripts/reset-db.js`). El SQL de la sección siguiente es la referencia de diseño.
 
 ---
 
@@ -204,6 +204,8 @@ cantidad_a_comprar = max(0, (stock_minimo × factor_reposicion) − stock_actual
 Con `factor_reposicion = 3` (ajustable): Pollo con stock 10 lb → `max(0, 15×3 − 10) = 35 lb`. _Validar la fórmula real con la encargada de la cafetería._
 
 ## 7. Reset de datos entre ciclos
+
+> [!note] Implementado como `npm run db:reset` (`scripts/reset-db.js`), en Node y con PostgreSQL. El script de abajo es el diseño original para SQLite.
 
 bash
 

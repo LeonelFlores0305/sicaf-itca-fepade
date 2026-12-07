@@ -2,34 +2,35 @@
 
 Relacionado: [[Matriz_Trazabilidad]] · [[Plan_Semanas]] · [[Requerimientos_Funcionales]]
 
-## 1. Resumen (actualizar por sprint)
+> [!info] Versión entregable: [`04_defectos/Registro_Defectos_Final_SICAF.pdf`](../../04_defectos/Registro_Defectos_Final_SICAF.pdf), con la ficha completa de cada defecto (causa raíz, corrección y reprueba). Esta nota es el resumen de trabajo.
 
-|Severidad|Abiertos|En progreso|Resueltos|Cerrados|Umbral de aprobación|
-|---|---|---|---|---|---|
-|Crítica|0|0|0|0|**0 abiertos**|
-|Alta|0|0|0|0|**≤ 2 abiertos** (con mitigación)|
-|Media|0|0|0|0|—|
-|Baja|0|0|0|0|—|
+## 1. Resumen (al 06/12/2026)
+
+TC-01 a TC-33 se aprobaron en su primera ejecución. Los defectos surgieron al preparar el despliegue (23/11), al revisar la versión publicada (25/11) y al preparar la demostración (06/12). **Todos cerrados.**
+
+|Severidad|Abiertos|En progreso|Resueltos|Cerrados|Umbral de aprobación|Cumple|
+|---|---|---|---|---|---|---|
+|Crítica|0|0|0|0|**0 abiertos**|Sí|
+|Alta|0|0|0|2|**≤ 2 abiertos** (con mitigación)|Sí|
+|Media|0|0|0|4|—|—|
+|Baja|0|0|0|1|—|—|
+|**Total**|**0**|**0**|**0**|**7**|||
 
 ## 2. Tabla de registro
 
-|ID|TC asociado|Descripción (qué falló)|Pasos para reproducir|Severidad|Prioridad|Estado|Fecha (DD/MM/AAAA)|
-|---|---|---|---|---|---|---|---|
-|BUG-01|TC-xx||1.  <br>2.  <br>3.|☐ Crítica ☐ Alta ☐ Media ☐ Baja|☐ Alta ☐ Media ☐ Baja|☐ Abierto ☐ En progreso ☐ Resuelto ☐ Cerrado||
-|BUG-02||||||||
-|BUG-03||||||||
-|BUG-04||||||||
-|BUG-05||||||||
+|ID|TC asociado|Descripción (qué falló)|Severidad|Prioridad|Estado|Fecha|
+|---|---|---|---|---|---|---|
+|BUG-01|TC-34 · RNF-05|La opción «Salir» no se ve en el menú de teléfonos|Media|Alta|Cerrado|25/11/2026|
+|BUG-02|TC-34|El sitio no tiene ícono en la pestaña del navegador|Baja|Baja|Cerrado|25/11/2026|
+|BUG-03|TC-02 · TC-35|El límite de intentos de login contaría a todos los usuarios como uno solo detrás del proxy|Alta|Alta|Cerrado|23/11/2026|
+|BUG-04|TC-24 · TC-25|Los rangos de fecha dependían de la zona horaria de la sesión de base de datos|Media|Alta|Cerrado|23/11/2026|
+|BUG-05|TC-35|La conexión SSL a Supabase falla por su certificado propio|Media|Media|Cerrado|23/11/2026|
+|BUG-06|TC-11 · TC-15 · TC-19|El Kardex no dejaba ver las mermas y producciones recién registradas|Media|Alta|Cerrado|06/12/2026|
+|BUG-07|TC-37|Con el .env apuntando a producción, las pruebas automatizadas se conectaban a Supabase|Alta|Alta|Cerrado|06/12/2026|
 
-> [!tip] Obsidian Para marcar valores, reemplaza la lista por la opción elegida (p. ej. `Alta`, `Abierto`). Con el plugin **Dataview** puedes convertir cada bug en una nota con frontmatter y generar este resumen automáticamente (ver sección 6).
+Si la UAT (TC-40) detecta algún defecto, se registra a partir de **BUG-08** con la plantilla de la sección 4.
 
-## 3. Ejemplo diligenciado
-
-|ID|TC asociado|Descripción|Pasos para reproducir|Severidad|Prioridad|Estado|Fecha|
-|---|---|---|---|---|---|---|---|
-|BUG-01|TC-17|Al registrar 101 porciones de "Arroz con pollo" el sistema muestra error pero ya descontó Arroz y Tomate; el Pollo queda sin cambio|1. Ejecutar `reset-db.sh`  <br>2. Login como `cocina`  <br>3. Registrar producción de 101 porciones  <br>4. Consultar stock de Arroz y Tomate|Crítica|Alta|Abierto|03/11/2026|
-
-## 4. Criterios de clasificación
+## 3. Criterios de clasificación
 
 ### Severidad (impacto técnico)
 
@@ -52,7 +53,7 @@ Relacionado: [[Matriz_Trazabilidad]] · [[Plan_Semanas]] · [[Requerimientos_Fun
 
 `Abierto` → `En progreso` → `Resuelto` (corregido, pendiente de reprueba) → `Cerrado` (reprobado con éxito y regresión OK)
 
-## 5. Plantilla de ficha individual (copiar como nueva nota `BUG-XX.md`)
+## 4. Plantilla de ficha individual (copiar como nueva nota `BUG-XX.md`)
 
 markdown
 
@@ -98,7 +99,7 @@ Commit / PR:
 - [ ] Regresión relacionada pasa
 ```
 
-## 6. Consulta Dataview (opcional)
+## 5. Consulta Dataview (opcional)
 
 markdown
 
@@ -111,7 +112,7 @@ SORT severidad ASC
 ```
 ````
 
-## 7. Plantilla de caso de prueba (para evidencias)
+## 6. Plantilla de caso de prueba (para evidencias)
 
 |Campo|Valor|
 |---|---|

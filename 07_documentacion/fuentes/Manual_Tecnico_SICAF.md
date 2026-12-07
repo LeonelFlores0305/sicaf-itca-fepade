@@ -215,21 +215,28 @@ La aplicación queda en http://localhost:3000. Usuarios de demostración: admin,
 
 ## 9.1 Variables de entorno
 
+El archivo `.env.example` es la referencia completa: explica cada variable con su valor por defecto, sus límites y ejemplos para Supabase y Neon.
+
 | Variable | Uso | Valor por defecto |
 |---|---|---|
 | `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` | Conexión local a PostgreSQL; también la usan las pruebas. | — |
 | `DATABASE_URL` | Conexión completa (Supabase). Tiene prioridad sobre las PG*. | — |
 | `PGDATABASE_TEST` | Base de datos de pruebas. | sicaf_test |
 | `PGSSL`, `PGSSL_CA`, `PGSSL_REJECT_UNAUTHORIZED` | SSL hacia la base de datos administrada. | Desactivado |
+| `PG_POOL_MAX` | Conexiones simultáneas del pool. | 10 |
+| `PGSESION_UTC` | Fija la sesión de PostgreSQL en UTC. | Sí en local, no con `DATABASE_URL` |
 | `RESPALDO_DIR` | Carpeta de los respaldos de `db:respaldo`. | Documents\Respaldos-SICAF |
 | `PG_BIN` | Carpeta de `pg_dump`, si no está en la ruta habitual. | Se busca sola |
+| `SICAF_USUARIO`, `SICAF_PASSWORD` | Administrador para `verificar:despliegue`. | — |
+| `SQLITE_PATH` | Origen de `db:migrar-sqlite`. | ./data/sicaf.db |
 | `CHROME_PATH` | Navegador para generar los PDF de la documentación. | Chrome o Edge |
+| `DOCS_HTML` | Guarda también el HTML intermedio de cada PDF. | Desactivado |
 | `JWT_SECRET` | Firma de las sesiones (mínimo 32 caracteres). | Obligatoria |
 | `JWT_EXPIRES_IN` | Duración de la sesión. | 30m |
 | `BCRYPT_ROUNDS` | Costo del hash de contraseñas. | 10 |
 | `ZONA_HORARIA` | Zona para días y rangos. | America/El_Salvador |
 | `FACTOR_REPOSICION` | Multiplicador de compras. | 3 |
-| `TRUST_PROXY` | Saltos de proxy de confianza. | 1 en producción |
+| `TRUST_PROXY` | Saltos de proxy de confianza (número o `false`; nunca `true`). | 1 en producción |
 | `PORT`, `NODE_ENV` | Puerto y entorno. | 3000, development |
 
 # 10. Scripts disponibles
@@ -280,7 +287,7 @@ Estado al 6 de diciembre de 2026: 22 archivos de prueba y 845 pruebas, todas apr
 ## 12.2 Tareas periódicas
 
 - **Respaldo** de producción con `npm run db:respaldo` antes de cambios importantes y de cada migración nueva (ver Manual de despliegue, sección 8).
-- **Dependencias:** revisar `npm audit` y actualizar versiones menores cada trimestre, con las pruebas en verde.
+- **Dependencias:** revisar `npm audit` y actualizar versiones menores cada trimestre, con las pruebas en verde. Al 7 de diciembre de 2026 no hay vulnerabilidades altas ni críticas; quedan 7 moderadas dentro de `exceljs` (`glob` y `uuid`) que no afectan a SICAF —no usa patrones con llaves ni búferes en `uuid`— y cuya única corrección propuesta es bajar `exceljs` a la 3.4.0, lo que rompería los reportes.
 - **Contraseñas:** cambiar las de demostración y rotar `JWT_SECRET` si se sospecha exposición (invalida todas las sesiones).
 - **Integridad:** si hay dudas sobre el stock, ejecutar la verificación del kardex contra la base de datos.
 - **Documentación:** editar las fuentes de `07_documentacion/fuentes/` y regenerar los PDF con `npm run docs:pdf`.
