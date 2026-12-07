@@ -47,7 +47,7 @@ Relacionado: [[Requerimientos_Funcionales]] · [[Matriz_Trazabilidad]] · [[Regi
 - [x]  CRUD `/api/productos` con validación
 - [x]  Frontend mínimo: login + listado/formulario de insumos
 - [x]  Ejecutar TC-01…TC-08 y documentar evidencias
-- [x]  Script `reset-db.sh`
+- [x]  Script `reset-db.sh` → implementado como `npm run db:reset` (`scripts/reset-db.js`)
 
 **Entregables:** `Evidencias_Semana1.pdf` · Matriz de casos y trazabilidad inicial · seed-data funcional · 0 críticos abiertos
 
