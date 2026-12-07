@@ -29,9 +29,26 @@ function nombreBd() {
   return database ?? new URL(connectionString).pathname.slice(1);
 }
 
-async function reiniciarBaseDatos() {
+function servidor() {
+  const { host, connectionString } = configuracionPool();
+  return host ?? new URL(connectionString).hostname;
+}
+
+const esLocal = (nombre) => ['localhost', '127.0.0.1', '::1'].includes(nombre);
+
+async function reiniciarBaseDatos({ confirmado = process.argv.includes('--confirmar') } = {}) {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('reset-db no se ejecuta con NODE_ENV=production: borraría los datos reales');
+  }
+  // Una base remota (Supabase) solo se borra a propósito, y siempre con respaldo previo.
+  if (!esLocal(servidor())) {
+    if (!confirmado) {
+      throw new Error(
+        `La BD está en ${servidor()} (remota): el reset borraría TODOS sus datos.\n` +
+          'Si es lo que quieres, ejecuta: npm run db:reset -- --confirmar  (antes hace un respaldo).',
+      );
+    }
+    require('./respaldo-db').respaldar();
   }
   await borrarTablas();
   const migraciones = await ejecutarMigraciones();

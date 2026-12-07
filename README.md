@@ -112,7 +112,8 @@ Las variables se definen en un archivo `.env` en la raíz, que Git ignora. `.env
 | `npm test` | Ejecuta Jest contra `PGDATABASE_TEST`. | Disponible |
 | `npm run db:migrate` | Aplica las migraciones de `src/db/migrations`. | Disponible |
 | `npm run db:seed` | Carga los datos de prueba (no sobrescribe). | Disponible |
-| `npm run db:reset` | Borra las tablas, migra y carga el seed. Se niega con `NODE_ENV=production`. | Disponible |
+| `npm run db:reset` | Borra las tablas, migra y carga el seed. Se niega con `NODE_ENV=production`. Con una BD remota (Supabase) exige `npm run db:reset -- --confirmar` y antes hace un respaldo. | Disponible |
+| `npm run db:respaldo` | Respaldo con `pg_dump` de la BD del `.env` en `RESPALDO_DIR` (por defecto `Documents\Respaldos-SICAF`); no modifica la base. | Disponible |
 | `npm run db:migrar-sqlite` | Copia una vez los datos de `data/sicaf.db` a PostgreSQL. | Disponible |
 | `npm run start:produccion` | Aplica migraciones e inicia el servidor (lo que hace el `Dockerfile`). | Disponible |
 | `npm run verificar:despliegue -- <URL>` | TC-34, TC-35, TC-38 y TC-39 contra la URL desplegada (solo lecturas). | Disponible |
