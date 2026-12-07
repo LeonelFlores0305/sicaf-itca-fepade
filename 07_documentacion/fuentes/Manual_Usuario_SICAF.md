@@ -19,6 +19,8 @@ SICAF es el sistema con el que la cafetería controla sus insumos: lo que entra 
 
 Este manual explica, paso a paso, las tareas de cada puesto. No necesita conocimientos técnicos.
 
+> **Video:** en la [demostración grabada](https://liveitcaedu-my.sharepoint.com/:v:/g/personal/leonel_flores21_itca_edu_sv/IQCAl6VBAnYgTL3vaE6VSOcmAQ4Yy4yjCLeuxX8hq5H_BoE?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=EogSjW) se ve el sistema completo con los cuatro roles, en el mismo orden que este manual.
+
 ## 1.1 Qué puede hacer cada rol
 
 Cada persona ve en su menú solo los módulos de su puesto. La marca **Lectura** junto a un módulo significa que puede consultarlo, pero no registrar.
