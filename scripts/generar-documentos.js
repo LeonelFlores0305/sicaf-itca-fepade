@@ -25,10 +25,16 @@ function escapar(texto) {
 
 function enLinea(texto) {
   const codigos = [];
-  let html = escapar(texto).replace(/`([^`]+)`/g, (_, codigo) => {
-    codigos.push(`<code>${codigo}</code>`);
+  const reservar = (fragmento) => {
+    codigos.push(fragmento);
     return `\u0000${codigos.length - 1}\u0000`;
-  });
+  };
+  let html = escapar(texto)
+    .replace(/`([^`]+)`/g, (_, codigo) => reservar(`<code>${codigo}</code>`))
+    // [texto](https://…): enlace con texto corto; en el PDF se puede pulsar.
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, etiqueta, url) =>
+      reservar(`<a class="url" href="${url.replace(/&amp;/g, '&').replace(/"/g, '%22')}">${etiqueta}</a>`)
+    );
   html = html
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
@@ -314,7 +320,10 @@ function generar(filtro = '') {
   const archivos = fs.readdirSync(FUENTES).filter((f) => f.endsWith('.md') && f.includes(filtro));
   if (!archivos.length) throw new Error(`No hay fuentes .md que coincidan con "${filtro}"`);
   for (const archivo of archivos) {
-    const destino = path.join(SALIDA, archivo.replace(/\.md$/, '.pdf'));
+    // «salida: 04_defectos» en el encabezado guarda el PDF en otra carpeta del repositorio.
+    const { datos } = leerMetadatos(fs.readFileSync(path.join(FUENTES, archivo), 'utf8'));
+    const carpeta = datos.salida ? path.join(RAIZ, datos.salida) : SALIDA;
+    const destino = path.join(carpeta, archivo.replace(/\.md$/, '.pdf'));
     const html = documentoHtml(path.join(FUENTES, archivo));
     if (process.env.DOCS_HTML) fs.writeFileSync(destino.replace(/\.pdf$/, '.html'), html);
     imprimirPdf(navegador, html, destino);

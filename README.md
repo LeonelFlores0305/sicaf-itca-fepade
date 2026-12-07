@@ -4,13 +4,14 @@ Sistema Integral de Control Operativo y Administrativo de la Cafetería ITCA FEP
 
 ## Estado
 
-Al 31 de octubre de 2026, el repositorio contiene la base del proyecto:
+Al 6 de diciembre de 2026, el MVP está completo y publicado; solo falta la aprobación final (UAT con la encargada, TC-40).
 
-- Servidor Express con un único endpoint: `GET /api/health`.
-- Dependencias de backend y pruebas instaladas.
-- Requerimientos, reglas de cálculo, casos de prueba y plan de trabajo en `SICAF-Notas/`.
-
-Los módulos, el esquema de base de datos, el seed y las pruebas automatizadas aún no están implementados. Las secciones "Alcance" y "Reglas de negocio" describen el diseño previsto para el MVP, no funcionalidad disponible.
+- **Aplicación:** https://p01--sicaf-itca--khv67vjys7xx.code.run
+- **Demostración grabada:** [ver el video (28 min)](https://liveitcaedu-my.sharepoint.com/:v:/g/personal/leonel_flores21_itca_edu_sv/IQCAl6VBAnYgTL3vaE6VSOcmAQ4Yy4yjCLeuxX8hq5H_BoE?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=EogSjW)
+- Los seis módulos del alcance funcionan en producción (Northflank + PostgreSQL en Supabase).
+- 22 archivos de pruebas automatizadas, 845 pruebas aprobadas (`npm test`).
+- Casos TC-01 a TC-39 aprobados; 7 defectos registrados, todos cerrados (`04_defectos/`).
+- Manuales, acta de UAT y lecciones aprendidas en PDF en `07_documentacion/` (fuentes en `07_documentacion/fuentes/`).
 
 ## Alcance
 
