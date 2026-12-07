@@ -67,11 +67,11 @@ Cada petición atraviesa siempre las mismas capas, de afuera hacia adentro. Ning
 | `src/` | Código del servidor (ver 3.1). Punto de entrada: `src/server.js`; aplicación: `src/app.js`. |
 | `public/` | Interfaz: index.html, app.js, estilos.css, tema.js, componentes, fuentes e imágenes. |
 | `src/db/migrations/` | Esquema SQL versionado (`001_esquema_inicial.sql`). |
-| `scripts/` | reset-db.js, respaldo-db.js, migrate-sqlite-to-pg.js, verificar-despliegue.js y generar-documentos.js. |
+| `scripts/` | reset-db.js, respaldo-db.js, migrate-sqlite-to-pg.js, verificar-despliegue.js y los generadores de documentos, datos de prueba y reportes de ejemplo. |
 | `tests/` | Pruebas por módulo, regresión, flujo completo (Sprint 5) y despliegue. |
 | `legacy/sqlite/` | Migraciones de la primera versión en SQLite, solo como referencia. |
 | `Dockerfile` | Imagen de producción: dependencias de producción y migración al arrancar. |
-| `03_evidencias/` a `07_documentacion/` | Entregables académicos del plan de pruebas. Los manuales se escriben en `07_documentacion/fuentes/` y se publican en PDF. |
+| `03_evidencias/` a `07_documentacion/` | Entregables académicos del plan de pruebas: evidencias, defectos (PDF y Excel), reportes de ejemplo, datos de prueba en SQL y manuales. Los manuales se escriben en `07_documentacion/fuentes/` y se publican en PDF. |
 
 # 4. Modelo de datos
 
@@ -249,12 +249,15 @@ El archivo `.env.example` es la referencia completa: explica cada variable con s
 | `npm run test:regresion` | Solo la regresión de casos clave (TC-01, TC-15, TC-22, TC-30). |
 | `npm run db:migrate` | Aplica las migraciones pendientes. |
 | `npm run db:seed` | Carga usuarios, insumos, recetas y proveedores de demostración (solo agrega lo que falta). |
+| `npm run db:seed-sql` | Regenera `06_seed_data/seed-data.sql`: el mismo seed en SQL, para cargarlo con `psql -f`. |
 | `npm run db:reset` | Borra las tablas, migra y carga el seed. Se niega con `NODE_ENV=production`; con una base remota exige `-- --confirmar` y respalda antes. |
 | `npm run db:respaldo` | Respaldo con `pg_dump` en `RESPALDO_DIR`; no modifica la base. |
 | `npm run db:migrar-sqlite` | Copia única de datos desde la versión SQLite (`--simular` para probar). |
 | `npm run start:produccion` | Migra y arranca (lo usa el contenedor). |
 | `npm run verificar:despliegue -- <URL>` | Comprueba un despliegue (TC-34, 35, 38 y 39); solo lecturas. |
-| `npm run docs:pdf` | Genera los PDF de `07_documentacion` desde sus fuentes en Markdown. |
+| `npm run docs:pdf` | Genera los PDF de `07_documentacion` y `04_defectos` desde sus fuentes en Markdown. |
+| `npm run docs:excel` | Genera el registro de defectos en Excel desde la misma fuente. |
+| `npm run reportes:ejemplo` | Regenera los reportes de `05_reportes_generados` con el caso del plan, en la base de pruebas. |
 
 # 11. Pruebas automatizadas
 
@@ -272,7 +275,7 @@ Las pruebas usan Jest y Supertest contra `PGDATABASE_TEST`, en la base local. Ca
 | tests/regresion, tests/sprint5 | Regresión (TC-37) y flujo completo (TC-36). |
 | tests/despliegue, tests/tema | Preparación para producción, contraste y categorías de la interfaz. |
 
-Estado al 6 de diciembre de 2026: 22 archivos de prueba y 845 pruebas, todas aprobadas (`npm test`, 90 s aproximadamente).
+Estado al 7 de diciembre de 2026: 23 archivos de prueba y 849 pruebas, todas aprobadas (`npm test`, 95 s aproximadamente). `tests/db/seedSql.test.js` comprueba que `06_seed_data/seed-data.sql` deja la base igual que `npm run db:seed`.
 
 # 12. Mantenimiento
 
