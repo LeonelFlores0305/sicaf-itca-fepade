@@ -9,7 +9,7 @@ Al 6 de diciembre de 2026, el MVP está completo y publicado; solo falta la apro
 - **Aplicación:** https://p01--sicaf-itca--khv67vjys7xx.code.run
 - **Demostración grabada:** [ver el video (28 min)](https://liveitcaedu-my.sharepoint.com/:v:/g/personal/leonel_flores21_itca_edu_sv/IQCAl6VBAnYgTL3vaE6VSOcmAQ4Yy4yjCLeuxX8hq5H_BoE?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=EogSjW)
 - Los seis módulos del alcance funcionan en producción (Northflank + PostgreSQL en Supabase).
-- 22 archivos de pruebas automatizadas, 845 pruebas aprobadas (`npm test`).
+- 23 archivos de pruebas automatizadas, 849 pruebas aprobadas (`npm test`).
 - Casos TC-01 a TC-39 aprobados; 7 defectos registrados, todos cerrados (`04_defectos/`).
 - Manuales, acta de UAT y lecciones aprendidas en PDF en `07_documentacion/` (fuentes en `07_documentacion/fuentes/`).
 
@@ -117,12 +117,15 @@ Las variables se definen en un archivo `.env` en la raíz, que Git ignora. **[`.
 | `npm test` | Ejecuta Jest contra `PGDATABASE_TEST`. | Disponible |
 | `npm run db:migrate` | Aplica las migraciones de `src/db/migrations`. | Disponible |
 | `npm run db:seed` | Carga los datos de prueba (no sobrescribe). | Disponible |
+| `npm run db:seed-sql` | Regenera `06_seed_data/seed-data.sql`, el mismo seed en SQL (contraseñas con hash bcrypt). | Disponible |
 | `npm run db:reset` | Borra las tablas, migra y carga el seed. Se niega con `NODE_ENV=production`. Con una BD remota (Supabase) exige `npm run db:reset -- --confirmar` y antes hace un respaldo. | Disponible |
 | `npm run db:respaldo` | Respaldo con `pg_dump` de la BD del `.env` en `RESPALDO_DIR` (por defecto `Documents\Respaldos-SICAF`); no modifica la base. | Disponible |
 | `npm run db:migrar-sqlite` | Copia una vez los datos de `data/sicaf.db` a PostgreSQL. | Disponible |
 | `npm run start:produccion` | Aplica migraciones e inicia el servidor (lo que hace el `Dockerfile`). | Disponible |
 | `npm run verificar:despliegue -- <URL>` | TC-34, TC-35, TC-38 y TC-39 contra la URL desplegada (solo lecturas). | Disponible |
-| `npm run docs:pdf` | Genera los PDF de `07_documentacion` desde `07_documentacion/fuentes/*.md` (usa Chrome o Edge). | Disponible |
+| `npm run docs:pdf` | Genera los PDF de `07_documentacion` y `04_defectos` desde `07_documentacion/fuentes/*.md` (usa Chrome o Edge). | Disponible |
+| `npm run docs:excel` | Genera el registro de defectos en Excel desde la misma fuente que el PDF. | Disponible |
+| `npm run reportes:ejemplo` | Regenera los reportes de `05_reportes_generados` con el caso del plan, siempre en la base de pruebas. | Disponible |
 
 ## Estructura
 
@@ -147,7 +150,9 @@ sicaf-itca-fepade/
 ├── 01_plan/                Plan del proyecto
 ├── 02_casos_prueba/        Matrices de casos y de trazabilidad (Excel)
 ├── 03_evidencias/          Evidencias semanales con capturas
-├── 04_defectos/            Registro de defectos final (PDF)
+├── 04_defectos/            Registro de defectos final (PDF y Excel)
+├── 05_reportes_generados/  Reportes de ejemplo: kardex (PDF), producción (Excel) y requisición (CSV)
+├── 06_seed_data/           Datos de prueba del plan en SQL (seed-data.sql)
 ├── 07_documentacion/       Manuales, acta UAT y lecciones aprendidas (PDF) y sus fuentes
 └── SICAF-Notas/            Requerimientos, reglas, casos de prueba y bitácora (Obsidian)
 ```
@@ -179,7 +184,9 @@ Criterios de aprobación del MVP:
 | [Manual de despliegue](07_documentacion/Manual_Despliegue_SICAF.pdf) | Supabase, Northflank, variables, verificación, respaldo y vuelta atrás |
 | [Acta de UAT](07_documentacion/Acta_UAT_SICAF.pdf) | Formato de aceptación de usuario (TC-40) |
 | [Lecciones aprendidas](07_documentacion/Lecciones_Aprendidas_SICAF.pdf) | Qué funcionó, qué mejorar y recomendaciones |
-| [Registro de defectos final](04_defectos/Registro_Defectos_Final_SICAF.pdf) | Los 7 defectos, su causa, corrección y reprueba |
+| [Registro de defectos final](04_defectos/Registro_Defectos_Final_SICAF.pdf) ([Excel](04_defectos/Registro_Defectos_Final_SICAF.xlsx)) | Los 7 defectos, su causa, corrección y reprueba |
+| [Datos de prueba](06_seed_data/seed-data.sql) | Usuarios, insumos, receta y proveedores del plan (§6.3), en SQL |
+| [Reportes de ejemplo](05_reportes_generados/) | Kardex en PDF, producción en Excel y requisición en CSV, con el caso de 20 porciones de Arroz con pollo |
 | [Requerimientos funcionales](SICAF-Notas/01_Requerimientos_y_Reglas/Requerimientos_Funcionales.md) | RF, RNF, criterios de aceptación y matriz de permisos |
 | [Reglas de cálculo](SICAF-Notas/01_Requerimientos_y_Reglas/Reglas_de_Calculo.md) | Datos de prueba, fórmulas y resultados esperados |
 | [Matriz de trazabilidad](SICAF-Notas/02_Casos_de_Prueba/Matriz_Trazabilidad.md) | Relación entre requerimientos y casos de prueba, con su estado |

@@ -15,14 +15,14 @@ portada:
 
 # 1. Resumen
 
-SICAF se desarrolló en cinco sprints, del 26 de octubre al 27 de noviembre de 2026, con un enfoque Scrum ligero y un plan de pruebas de 40 casos. Al cierre, el MVP está publicado en Northflank con PostgreSQL administrado en Supabase, los seis módulos funcionan en producción y la batería automatizada tiene 845 pruebas aprobadas. La demostración completa quedó grabada.
+SICAF se desarrolló en cinco sprints, del 26 de octubre al 27 de noviembre de 2026, con un enfoque Scrum ligero y un plan de pruebas de 40 casos. Al cierre, el MVP está publicado en Northflank con PostgreSQL administrado en Supabase, los seis módulos funcionan en producción y la batería automatizada tiene 849 pruebas aprobadas. La demostración completa quedó grabada.
 
 | Indicador | Resultado |
 |---|---|
 | Módulos del MVP en producción | 6 de 6 (seguridad, inventario, producción, mermas, reportes, compras y panel) |
 | Casos de prueba de los sprints 1 a 4 | TC-01 a TC-33 ejecutados y aprobados, con evidencia semanal |
 | Verificación en producción | TC-34, TC-35, TC-38 y TC-39 aprobados el 25/11/2026 |
-| Pruebas automatizadas | 22 archivos, 845 pruebas, todas aprobadas |
+| Pruebas automatizadas | 23 archivos, 849 pruebas, todas aprobadas |
 | Demostración grabada | [Video de 28 minutos](https://liveitcaedu-my.sharepoint.com/:v:/g/personal/leonel_flores21_itca_edu_sv/IQCAl6VBAnYgTL3vaE6VSOcmAQ4Yy4yjCLeuxX8hq5H_BoE?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=EogSjW) con los cuatro roles (06/12/2026) |
 | Defectos críticos abiertos | 0 |
 | Rendimiento en producción | Listados entre 124 y 150 ms (meta 2 s); PDF 318 ms y Excel 844 ms (meta 5 s) |
