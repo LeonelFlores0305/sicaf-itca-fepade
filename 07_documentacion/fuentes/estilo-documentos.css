@@ -1,0 +1,411 @@
+/* Estilo impreso de los documentos de SICAF: el mismo lenguaje de la aplicación (public/estilos.css).
+   Fondo papel, hoja blanca para tablas y avisos, aros de taza como único adorno y acento naranja. */
+
+:root {
+  --ground: #f0f1ed;
+  --surface: #ffffff;
+  --raised: #f5f6f3;
+  --border: #e3e4e0;
+  --rule: #eff0ed;
+  --text: #131416;
+  --muted: #565856;
+  --accent: #d97a1e;
+  --accent-ink: #9a4f08;
+  --accent-soft: #fbeedd;
+  --ring: #eed8ba;
+  --primary: #1b1d1e;
+  --font: "IBM Plex Sans", "Segoe UI", sans-serif;
+  --mono: Consolas, "Cascadia Mono", monospace;
+}
+
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+@page {
+  size: Letter;
+  margin: 24mm 20mm 20mm 20mm;
+  background: var(--ground);
+
+  @bottom-left {
+    font: 500 7.5pt/1 "IBM Plex Sans", sans-serif;
+    color: #565856;
+    letter-spacing: 0.02em;
+    vertical-align: top;
+    padding-top: 8mm;
+  }
+
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    font: 600 7.5pt/1 "IBM Plex Sans", sans-serif;
+    color: #9a4f08;
+    font-variant-numeric: tabular-nums;
+    vertical-align: top;
+    padding-top: 8mm;
+  }
+}
+
+@page portada {
+  margin: 0;
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+
+html, body { margin: 0; background: var(--ground); }
+
+body {
+  color: var(--text);
+  font: 400 10pt/1.6 var(--font);
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---------- Portada ---------- */
+
+.portada {
+  page: portada;
+  position: relative;
+  width: 215.9mm;
+  height: 279.4mm;
+  overflow: hidden;
+  background: var(--ground);
+  break-after: page;
+}
+
+.portada-aros { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.portada > :not(.portada-aros) { position: absolute; left: 18mm; right: 18mm; }
+
+.portada-cabecera {
+  top: 14mm;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 5mm;
+  border-bottom: 1.2pt solid var(--text);
+}
+
+.portada-cabecera img { width: 38mm; height: auto; }
+
+.portada-cabecera p {
+  margin: 0;
+  text-align: right;
+  font-size: 8pt;
+  line-height: 1.5;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.portada-cabezal { top: 36mm; }
+
+.portada-sicaf {
+  margin: 0;
+  font-size: 128pt;
+  line-height: 0.86;
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  margin-left: -1.5mm;
+}
+
+.portada-sistema {
+  margin: 4mm 0 0;
+  max-width: 120mm;
+  font-size: 9pt;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.portada-titulo { top: 112mm; max-width: 125mm; }
+
+.portada-v1 .portada-titulo { max-width: 108mm; }
+
+.portada-v2 .portada-titulo { left: auto; right: 18mm; text-align: right; }
+
+.portada-tipo {
+  display: inline-block;
+  margin: 0 0 5mm;
+  padding: 1.6mm 3mm;
+  color: #fff;
+  background: var(--primary);
+  font-size: 8pt;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.portada h1 {
+  margin: 0;
+  font-size: 40pt;
+  line-height: 1.02;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.portada-bajada {
+  margin: 5mm 0 0;
+  font-size: 13pt;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.portada-v2 .portada-bajada { margin-left: auto; }
+
+.portada-lineas {
+  bottom: 34mm;
+  right: auto !important;
+  width: 92mm;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portada-v2 .portada-lineas { left: auto !important; right: 18mm !important; }
+
+.portada-lineas li::before { content: none; }
+
+.portada-lineas li {
+  margin: 0;
+  display: flex;
+  gap: 4mm;
+  padding: 3mm 0;
+  border-top: 0.6pt solid #b9bbb4;
+}
+
+.portada-lineas li:last-child { border-bottom: 0.6pt solid #b9bbb4; }
+
+.linea-num {
+  flex: none;
+  width: 9mm;
+  color: var(--accent-ink);
+  font-size: 15pt;
+  line-height: 1.1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.portada-lineas strong { display: block; font-size: 10pt; line-height: 1.3; font-weight: 600; }
+
+.portada-lineas span:not(.linea-num) { display: block; font-size: 8.5pt; line-height: 1.4; color: var(--muted); }
+
+.portada-pie {
+  bottom: 0;
+  left: 0 !important;
+  right: 0 !important;
+  display: flex;
+  justify-content: space-between;
+  padding: 6mm 18mm;
+  color: #fff;
+  background: var(--primary);
+  font-size: 8.5pt;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- Páginas interiores ---------- */
+
+.contenido { position: relative; }
+
+.seccion {
+  display: flex;
+  align-items: baseline;
+  gap: 4mm;
+  margin: 9mm 0 4mm;
+  padding-top: 3mm;
+  border-top: 1.2pt solid var(--text);
+  font-size: 17pt;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  break-after: avoid;
+}
+
+.contenido > .seccion:first-child { margin-top: 0; }
+
+.seccion-num {
+  flex: none;
+  color: var(--accent-ink);
+  font-size: 10pt;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+h3 {
+  margin: 6mm 0 2.5mm;
+  font-size: 11.5pt;
+  line-height: 1.3;
+  font-weight: 600;
+  break-after: avoid;
+}
+
+.sub-num { margin-right: 2.5mm; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+
+p { margin: 0 0 2.6mm; orphans: 3; widows: 3; }
+
+strong { font-weight: 600; }
+
+code {
+  padding: 0.1mm 0.6mm;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: 1mm;
+  font: 0.9em var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.url { overflow-wrap: anywhere; color: var(--accent-ink); }
+
+pre {
+  margin: 0 0 3.5mm;
+  padding: 3.5mm 4.5mm;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 2.5pt solid var(--accent);
+  border-radius: 2mm;
+  font: 8.6pt/1.55 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+
+pre code { padding: 0; color: var(--text); background: none; font: inherit; }
+
+/* Viñeta: punto naranja de 6 px, como las etiquetas de las fichas de la aplicación. */
+ul { margin: 0 0 3mm; padding: 0; list-style: none; }
+
+ul li { position: relative; margin: 0 0 1.4mm; padding-left: 5mm; }
+
+ul li::before {
+  content: "";
+  position: absolute;
+  left: 0.6mm;
+  top: 2.15mm;
+  width: 1.6mm;
+  height: 1.6mm;
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+/* Pasos numerados dentro de un aro: el motivo de la taza también marca el orden. */
+ol.pasos { margin: 0 0 3mm; padding: 0; list-style: none; counter-reset: paso; }
+
+ol.pasos li { position: relative; margin: 0 0 2mm; padding-left: 9mm; counter-increment: paso; min-height: 6mm; }
+
+ol.pasos li::before {
+  content: counter(paso);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 5.6mm;
+  height: 5.6mm;
+  color: var(--accent-ink);
+  border: 1.2pt solid var(--accent);
+  border-radius: 50%;
+  font-size: 7.5pt;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* ---------- Tablas como tarjetas ---------- */
+
+.tarjeta-tabla {
+  margin: 1mm 0 4mm;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 3mm;
+}
+
+table { width: 100%; border-collapse: collapse; font-size: 9pt; line-height: 1.45; font-variant-numeric: tabular-nums; }
+
+thead { display: table-header-group; }
+
+th {
+  padding: 2.4mm 3.2mm;
+  color: var(--muted);
+  background: var(--raised);
+  border-bottom: 1px solid var(--border);
+  font-size: 7.5pt;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+td { padding: 2.4mm 3.2mm; vertical-align: top; border-top: 1px solid var(--rule); }
+
+tbody tr:first-child td { border-top: 0; }
+
+tr { break-inside: avoid; }
+
+td[data-col="0"] { font-weight: 500; }
+
+/* ---------- Avisos ---------- */
+
+.aviso {
+  margin: 1mm 0 4mm;
+  padding: 3mm 4mm;
+  border-radius: 2mm;
+  border: 1px solid;
+  break-inside: avoid;
+}
+
+.aviso p { margin: 0; }
+
+.aviso-etiqueta {
+  display: block;
+  margin-bottom: 0.8mm;
+  font-size: 7.5pt;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.aviso-nota { color: #1d4675; background: #eaf1fa; border-color: #c4d6ec; }
+
+.aviso-fuerte { color: #92400e; background: #fffbeb; border-color: #fde68a; }
+
+.aviso code { background: rgb(255 255 255 / 0.65); }
+
+/* ---------- Formularios impresos (acta) ---------- */
+
+.casilla {
+  display: inline-block;
+  width: 3mm;
+  height: 3mm;
+  margin: 0 1mm -0.4mm 1.5mm;
+  border: 1pt solid var(--muted);
+  border-radius: 0.6mm;
+  background: var(--surface);
+}
+
+.casilla.marcada { background: var(--accent); border-color: var(--accent); }
+
+.renglones { margin: 1mm 0 4mm; padding: 1mm 5mm 4mm; background: var(--surface); border: 1px solid var(--border); border-radius: 3mm; }
+
+.renglones span { display: block; height: 9mm; border-bottom: 0.6pt solid #c6c8c1; }
+
+.firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 14mm 12mm; margin-top: 16mm; break-inside: avoid; }
+
+.firma { display: flex; flex-direction: column; gap: 1mm; font-size: 9pt; }
+
+.firma-linea { display: block; height: 14mm; border-bottom: 1pt solid var(--text); }
+
+.firma-nombre { color: var(--muted); padding-bottom: 5mm; border-bottom: 0.6pt dotted #b9bbb4; }
+
+.salto { break-before: page; }
+
+/* Tabla de operaciones del acta: columnas de casillas fijas y sin cortar «Con error». */
+table.cols-7 { table-layout: fixed; }
+table.cols-7 th:nth-child(1) { width: 6%; }
+table.cols-7 th:nth-child(2) { width: 29%; }
+table.cols-7 th:nth-child(3) { width: 12%; }
+table.cols-7 th:nth-child(4) { width: 12%; }
+table.cols-7 th:nth-child(5), table.cols-7 th:nth-child(6) { width: 12%; }
+table.cols-7 th:nth-child(7) { width: 17%; }
+table.cols-7 td[data-col="4"], table.cols-7 td[data-col="5"], table.cols-7 td[data-col="6"] { white-space: nowrap; }
+table.cols-7 td { padding-top: 3mm; padding-bottom: 3mm; }
+td .casilla:first-child, td br + .casilla { margin-left: 0; }
