@@ -944,6 +944,27 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--pi
 
 .historial-detalle { margin-top: 40px; scroll-margin-top: 72px; }
 
+/* Buscador escrito (componentes/buscador.js): campo con lupa sobre la tabla y el conteo al lado. */
+.buscador { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 12px; }
+
+.buscador input { flex: 0 1 340px; min-width: 0; padding-left: 36px; }
+
+.buscador-icono { position: absolute; top: 12px; left: 12px; color: var(--muted); pointer-events: none; }
+
+.buscador-estado { color: var(--muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+
+.buscador.sin-resultados .buscador-estado { color: var(--pill-warning-ink); }
+
+/* Sin coincidencias la tabla queda solo con su encabezado: se oculta y habla el conteo. */
+.buscador.sin-resultados + .tabla { display: none; }
+
+/* La × nativa del campo de búsqueda toma el color del tema. */
+.buscador input::-webkit-search-cancel-button { cursor: pointer; }
+
+@media (max-width: 640px) {
+  .buscador input { flex-basis: 100%; }
+}
+
 /* Historial general: mismo ritmo que el kardex del insumo, con filtros en una fila que se parte. */
 .historial-general { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--rule); }
 
