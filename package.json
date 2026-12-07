@@ -16,7 +16,8 @@
     "db:migrar-sqlite": "node scripts/migrate-sqlite-to-pg.js",
     "start:produccion": "node src/db/migrate.js && node src/server.js",
     "verificar:despliegue": "node scripts/verificar-despliegue.js",
-    "docs:pdf": "node scripts/generar-documentos.js"
+    "docs:pdf": "node scripts/generar-documentos.js",
+    "reportes:ejemplo": "node scripts/generar-reportes-ejemplo.js"
   },
   "repository": {
     "type": "git",
