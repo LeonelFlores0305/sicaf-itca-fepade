@@ -84,7 +84,7 @@ Para comprobar que el servidor responde, abre `http://localhost:3000/api/health`
 
 ## Despliegue
 
-Paso a paso (Neon o Supabase + Northflank, variables, carga de datos, verificación y respaldo): [`07_documentacion/Manual_Despliegue_SICAF.docx`](07_documentacion/Manual_Despliegue_SICAF.docx).
+Paso a paso (Neon o Supabase + Northflank, variables, carga de datos, verificación y respaldo): [`07_documentacion/Manual_Despliegue_SICAF.pdf`](07_documentacion/Manual_Despliegue_SICAF.pdf).
 
 ## Configuración
 
@@ -117,6 +117,7 @@ Las variables se definen en un archivo `.env` en la raíz, que Git ignora. `.env
 | `npm run db:migrar-sqlite` | Copia una vez los datos de `data/sicaf.db` a PostgreSQL. | Disponible |
 | `npm run start:produccion` | Aplica migraciones e inicia el servidor (lo que hace el `Dockerfile`). | Disponible |
 | `npm run verificar:despliegue -- <URL>` | TC-34, TC-35, TC-38 y TC-39 contra la URL desplegada (solo lecturas). | Disponible |
+| `npm run docs:pdf` | Genera los PDF de `07_documentacion` desde `07_documentacion/fuentes/*.md` (usa Chrome o Edge). | Disponible |
 
 ## Estructura
 
