@@ -2561,6 +2561,8 @@ async function cargarHistorialMermas() {
     if (total === 0) {
       // TC-25: el período vacío se dice con las palabras del servidor.
       tablaMermas.hidden = true;
+      // Sin filas viejas: el buscador se oculta y no cuenta mermas de otro período.
+      elemento('filas-mermas').replaceChildren();
       estado.textContent = `${mensaje}.`;
       return;
     }
